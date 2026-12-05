@@ -1,0 +1,48 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Application;
+use App\Core\Database\Migrator;
+use Database\Seeds\DemoSeeder;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$app = Application::boot(dirname(__DIR__));
+$command = $argv[1] ?? 'help';
+
+$out = static fn (string $line) => fwrite(STDOUT, $line . PHP_EOL);
+
+try {
+    switch ($command) {
+        case 'migrate':
+            $ran = $app->container->get(Migrator::class)->migrate();
+            $out($ran === [] ? 'Nothing to migrate.' : 'Migrated: ' . implode(', ', $ran));
+            break;
+
+        case 'migrate:fresh':
+            if ($app->config->get('app.env') === 'production' && ! in_array('--force', $argv, true)) {
+                throw new RuntimeException('Refusing to drop tables in production (use --force).');
+            }
+            $ran = $app->container->get(Migrator::class)->fresh();
+            $out('Dropped all tables. Migrated: ' . count($ran) . ' files.');
+            if (in_array('--seed', $argv, true)) {
+                $app->container->get(DemoSeeder::class)->run($out);
+            }
+            break;
+
+        case 'db:seed':
+            $app->container->get(DemoSeeder::class)->run($out);
+            break;
+
+        default:
+            $out('Restaurant POS console');
+            $out('  migrate                 Run pending migrations');
+            $out('  migrate:fresh [--seed]  Drop all tables, migrate, optionally seed demo data');
+            $out('  db:seed                 Seed the demo restaurant');
+    }
+} catch (Throwable $e) {
+    fwrite(STDERR, 'Error: ' . $e->getMessage() . PHP_EOL);
+    exit(1);
+}
