@@ -1,0 +1,65 @@
+-- Daily order numbers per restaurant, allocated atomically (see docs/03-data-model.md).
+CREATE TABLE order_counters (
+    restaurant_id INT UNSIGNED NOT NULL,
+    business_date DATE NOT NULL,
+    last_number INT UNSIGNED NOT NULL,
+    PRIMARY KEY (restaurant_id, business_date),
+    CONSTRAINT order_counters_restaurant_fk FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE orders (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    restaurant_id INT UNSIGNED NOT NULL,
+    business_date DATE NOT NULL,
+    number INT UNSIGNED NOT NULL,
+    type ENUM('dine_in', 'takeaway') NOT NULL DEFAULT 'takeaway',
+    dining_table_id INT UNSIGNED NULL,
+    status ENUM('pending', 'preparing', 'ready', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
+    payment_method ENUM('cash', 'card') NOT NULL DEFAULT 'cash',
+    subtotal_minor INT UNSIGNED NOT NULL,
+    tax_minor INT UNSIGNED NOT NULL,
+    total_minor INT UNSIGNED NOT NULL,
+    paid_minor INT UNSIGNED NOT NULL,
+    change_minor INT UNSIGNED NOT NULL DEFAULT 0,
+    tax_rate_bps SMALLINT UNSIGNED NOT NULL,
+    note VARCHAR(255) NULL,
+    idempotency_key CHAR(36) NOT NULL,
+    cashier_id INT UNSIGNED NULL,
+    cancelled_by INT UNSIGNED NULL,
+    cancel_reason VARCHAR(255) NULL,
+    placed_at DATETIME NOT NULL,
+    preparing_at DATETIME NULL,
+    ready_at DATETIME NULL,
+    completed_at DATETIME NULL,
+    cancelled_at DATETIME NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY orders_restaurant_date_number_unique (restaurant_id, business_date, number),
+    UNIQUE KEY orders_restaurant_idempotency_unique (restaurant_id, idempotency_key),
+    KEY orders_restaurant_status_placed_index (restaurant_id, status, placed_at),
+    KEY orders_restaurant_placed_index (restaurant_id, placed_at),
+    KEY orders_dining_table_fk (dining_table_id),
+    KEY orders_cashier_fk (cashier_id),
+    CONSTRAINT orders_restaurant_fk FOREIGN KEY (restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
+    CONSTRAINT orders_dining_table_fk FOREIGN KEY (dining_table_id) REFERENCES dining_tables (id) ON DELETE SET NULL,
+    CONSTRAINT orders_cashier_fk FOREIGN KEY (cashier_id) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT orders_cancelled_by_fk FOREIGN KEY (cancelled_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE order_items (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    restaurant_id INT UNSIGNED NOT NULL,
+    order_id BIGINT UNSIGNED NOT NULL,
+    menu_item_id INT UNSIGNED NULL,
+    name VARCHAR(120) NOT NULL,
+    unit_price_minor INT UNSIGNED NOT NULL,
+    quantity SMALLINT UNSIGNED NOT NULL,
+    line_total_minor INT UNSIGNED NOT NULL,
+    note VARCHAR(120) NULL,
+    PRIMARY KEY (id),
+    KEY order_items_order_index (order_id),
+    KEY order_items_restaurant_menu_item_index (restaurant_id, menu_item_id),
+    KEY order_items_menu_item_fk (menu_item_id),
+    CONSTRAINT order_items_order_fk FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
+    CONSTRAINT order_items_menu_item_fk FOREIGN KEY (menu_item_id) REFERENCES menu_items (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

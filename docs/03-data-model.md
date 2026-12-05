@@ -100,6 +100,7 @@ erDiagram
         char idempotency_key "UUID from the terminal"
         int cashier_id FK
         datetime placed_at
+        datetime preparing_at
         datetime ready_at
         datetime completed_at
         datetime cancelled_at
