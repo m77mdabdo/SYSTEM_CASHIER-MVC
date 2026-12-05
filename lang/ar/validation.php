@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'required' => 'حقل :attribute مطلوب.',
+    'string' => 'حقل :attribute يجب أن يكون نصًا.',
+    'integer' => 'حقل :attribute يجب أن يكون رقمًا صحيحًا.',
+    'numeric' => 'حقل :attribute يجب أن يكون رقمًا.',
+    'boolean' => 'حقل :attribute يجب أن يكون نعم أو لا.',
+    'array' => 'حقل :attribute يجب أن يكون قائمة.',
+    'email' => 'حقل :attribute يجب أن يكون بريدًا إلكترونيًا صحيحًا.',
+    'min.string' => 'حقل :attribute يجب ألا يقل عن :value حروف.',
+    'min.numeric' => 'حقل :attribute يجب ألا يقل عن :value.',
+    'min.array' => 'حقل :attribute يجب أن يحتوي على :value عنصر على الأقل.',
+    'max.string' => 'حقل :attribute يجب ألا يزيد عن :value حرفًا.',
+    'max.numeric' => 'حقل :attribute يجب ألا يزيد عن :value.',
+    'max.array' => 'حقل :attribute يجب ألا يحتوي على أكثر من :value عنصر.',
+    'between.string' => 'حقل :attribute يجب أن يكون بين :min و :max حرفًا.',
+    'between.numeric' => 'حقل :attribute يجب أن يكون بين :min و :max.',
+    'between.array' => 'حقل :attribute يجب أن يحتوي بين :min و :max عنصر.',
+    'in' => 'القيمة المختارة في :attribute غير صحيحة.',
+    'regex' => 'صيغة :attribute غير صحيحة.',
+    'money' => 'حقل :attribute يجب أن يكون مبلغًا مثل 12.50.',
+    'uuid' => 'حقل :attribute يجب أن يكون معرّفًا صحيحًا.',
+    'date' => 'حقل :attribute يجب أن يكون تاريخًا (YYYY-MM-DD).',
+    'digits' => 'حقل :attribute يجب أن يتكون من :value أرقام.',
+    'confirmed' => 'تأكيد :attribute غير مطابق.',
+];
