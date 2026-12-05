@@ -12,6 +12,9 @@ final class Request
     /** @var array<string, mixed>|null */
     private ?array $json = null;
 
+    /** @var array<string, UploadedFile> */
+    private array $files = [];
+
     /**
      * @param array<string, mixed>  $query
      * @param array<string, mixed>  $body
@@ -54,7 +57,7 @@ final class Request
             $headers['content-type'] = (string) $_SERVER['CONTENT_TYPE'];
         }
 
-        return new self(
+        $request = new self(
             $_SERVER['REQUEST_METHOD'] ?? 'GET',
             $uri,
             $_GET,
@@ -64,6 +67,16 @@ final class Request
             $_SERVER,
             (string) file_get_contents('php://input'),
         );
+        foreach ($_FILES as $name => $file) {
+            if (is_array($file) && ! is_array($file['name'] ?? null)) {
+                $uploaded = UploadedFile::fromArray($file);
+                if ($uploaded !== null) {
+                    $request->files[(string) $name] = $uploaded;
+                }
+            }
+        }
+
+        return $request;
     }
 
     /**
@@ -186,6 +199,26 @@ final class Request
     public function referer(): ?string
     {
         return $this->header('referer');
+    }
+
+    public function file(string $name): ?UploadedFile
+    {
+        return $this->files[$name] ?? null;
+    }
+
+    public function withFile(string $name, UploadedFile $file): self
+    {
+        $this->files[$name] = $file;
+
+        return $this;
+    }
+
+    /** @param array<string, string> $cookies */
+    public function withCookies(array $cookies): self
+    {
+        $this->cookies = $cookies + $this->cookies;
+
+        return $this;
     }
 
     public function setAttribute(string $key, mixed $value): void

@@ -52,17 +52,18 @@ final class Route
 
     private function compile(string $uri): string
     {
-        $pattern = preg_replace_callback(
-            '/\{(\w+)(?::([^}]+))?\}/',
-            function (array $m): string {
+        $parts = preg_split('/(\{\w+(?::[^}]+)?\})/', $uri, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
+        $pattern = '';
+        foreach ($parts as $part) {
+            if (preg_match('/^\{(\w+)(?::([^}]+))?\}$/', $part, $m) === 1) {
                 $this->parameterNames[] = $m[1];
                 // Parameters named *id are numeric by default.
                 $default = str_ends_with($m[1], 'id') ? '\d+' : '[^/]+';
-
-                return '(?P<' . $m[1] . '>' . ($m[2] ?? $default) . ')';
-            },
-            $uri,
-        );
+                $pattern .= '(?P<' . $m[1] . '>' . ($m[2] ?? $default) . ')';
+            } else {
+                $pattern .= preg_quote($part, '#');
+            }
+        }
 
         return '#^' . $pattern . '$#u';
     }
