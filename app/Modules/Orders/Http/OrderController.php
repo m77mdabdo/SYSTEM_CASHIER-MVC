@@ -33,6 +33,7 @@ final class OrderController
         private Session $session,
         private Translator $translator,
         private Config $config,
+        private \App\Core\Support\Clock $clock,
     ) {
     }
 
@@ -78,7 +79,7 @@ final class OrderController
     /** @return array{date: ?string, status: ?string, number: ?int} */
     private function filters(Request $request): array
     {
-        $today = (new \DateTimeImmutable('now', new \DateTimeZone($this->tenant->restaurant()->timezone)))->format('Y-m-d');
+        $today = $this->tenant->restaurant()->businessDate($this->clock->now());
         $date = (string) $request->query('date', $today);
         $status = (string) $request->query('status', '');
         $number = filter_var($request->query('number'), FILTER_VALIDATE_INT);

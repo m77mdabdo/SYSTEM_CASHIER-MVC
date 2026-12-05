@@ -9,6 +9,9 @@ class Response
     /** @var array<string, string> */
     protected array $headers = [];
 
+    /** @var array<string, Cookie> */
+    protected array $cookies = [];
+
     /** @param array<string, string> $headers */
     public function __construct(protected string $content = '', protected int $status = 200, array $headers = [])
     {
@@ -67,12 +70,27 @@ class Response
         return $this->headers;
     }
 
+    public function withCookie(Cookie $cookie): static
+    {
+        $this->cookies[$cookie->name] = $cookie;
+
+        return $this;
+    }
+
+    public function cookie(string $name): ?Cookie
+    {
+        return $this->cookies[$name] ?? null;
+    }
+
     public function send(): void
     {
         if (! headers_sent()) {
             http_response_code($this->status);
             foreach ($this->headers as $name => $value) {
                 header(ucwords($name, '-') . ': ' . $value, true);
+            }
+            foreach ($this->cookies as $cookie) {
+                setcookie($cookie->name, $cookie->value, $cookie->options());
             }
         }
 

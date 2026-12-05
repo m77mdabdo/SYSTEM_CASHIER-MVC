@@ -41,10 +41,27 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains   (HTTPS only)
 | `tables.manage` | ✅ | ✅ | | |
 | `users.manage` | ✅ | ✅ ¹ | | |
 | `reports.view` | ✅ | ✅ | | |
+| `devices.manage` | ✅ | ✅ | | |
 | `settings.manage` | ✅ | | | |
 | `audit.view` | ✅ | | | |
 
 ¹ A manager cannot create, edit or deactivate owners, and nobody can deactivate themselves or the last active owner.
+
+## Paired devices and PINs
+
+A busy counter cannot type an email and password every time staff change. A
+manager pairs the counter browser once (`/devices`); after that, staff pick
+their name on the lock screen and type a 4–6 digit PIN.
+
+- Pairing sets `pos_device` (HttpOnly, SameSite=Lax, Secure on HTTPS, 400 days)
+  holding `{device id}.{256-bit random token}`. Only `sha256(token)` is stored,
+  so a copy of the database cannot be replayed as a device.
+- A PIN is accepted only with a valid, unrevoked device cookie, only for an
+  active user of that device's restaurant, and is hashed like a password.
+- Throttling: 5 failures per user per device and 20 per device in 15 minutes.
+- Setting a PIN requires the account password; obvious PINs (`1111`, `1234`,
+  `9876`) are refused. Unpairing a device takes effect on its next request.
+- Pairing, unpairing and PIN changes are written to the audit log.
 
 ## Review checklist (run before every merge)
 

@@ -26,8 +26,8 @@ final class DashboardController
 
     public function index(): Response
     {
-        $tz = $this->tenant->restaurant()->timezone;
-        $week = DateRange::lastDays(14, $this->clock->now(), $tz);
+        $restaurant = $this->tenant->restaurant();
+        $week = DateRange::lastDays(14, $this->clock->now(), $restaurant->timezone, $restaurant->dayCutoffHour);
         $today = DateRange::day($week->to);
         $yesterday = $today->previous();
 

@@ -17,6 +17,7 @@ $nav = [
     ['label' => 'nav.group_business', 'items' => [
         ['/reports', 'chart-column', 'nav.reports', 'reports.view', false],
         ['/staff', 'users', 'nav.staff', 'users.manage', false],
+        ['/devices', 'tablet', 'nav.devices', 'devices.manage', false],
         ['/settings', 'settings', 'nav.settings', 'settings.manage', false],
         ['/audit', 'shield-check', 'nav.audit', 'audit.view', false],
     ]],
@@ -75,6 +76,12 @@ foreach ($jsKeys as $key) {
                         <span class="who__role"><?= e(__('roles.' . $user->role->value)) ?></span>
                     </span>
                 </a>
+                <?php if (app(\App\Core\Http\Request::class)->cookie(\App\Modules\Terminals\Services\TerminalService::COOKIE) !== null): ?>
+                    <form method="post" action="<?= e(url('/lock/now')) ?>" data-full>
+                        <?= csrf_field() ?>
+                        <button class="nav__link" type="submit"><?= icon('lock') ?><span><?= e(__('nav.lock')) ?></span></button>
+                    </form>
+                <?php endif ?>
                 <form method="post" action="<?= e(url('/logout')) ?>" data-full>
                     <?= csrf_field() ?>
                     <button class="nav__link" type="submit"><?= icon('log-out', 'icon--flip') ?><span><?= e(__('nav.logout')) ?></span></button>

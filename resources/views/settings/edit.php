@@ -3,6 +3,10 @@ $this->extend('layouts/app');
 $currencyOptions = [];
 foreach ($currencies as $code) { $currencyOptions[$code] = $code . ' — ' . __('currency.' . $code); }
 $tzOptions = array_combine($timezones, $timezones);
+$cutoffOptions = [];
+foreach (range(0, 8) as $h) {
+    $cutoffOptions[(string) $h] = $h === 0 ? __('settings.day_cutoff_midnight') : sprintf('%02d:00', $h);
+}
 $accent = $restaurant->accentColor ?? \App\Modules\Branding\Services\BrandService::DEFAULT_ACCENT;
 ?>
 <?php $this->section('title') ?><?= e(__('nav.settings')) ?><?php $this->end() ?>
@@ -80,6 +84,7 @@ $accent = $restaurant->accentColor ?? \App\Modules\Branding\Services\BrandServic
             </div>
             <div class="form-grid">
                 <?= $this->partial('partials/field', ['name' => 'timezone', 'label' => __('settings.timezone'), 'type' => 'select', 'options' => $tzOptions, 'value' => $restaurant->timezone]) ?>
+                <?= $this->partial('partials/field', ['name' => 'day_cutoff_hour', 'label' => __('settings.day_cutoff'), 'type' => 'select', 'options' => $cutoffOptions, 'value' => (string) $restaurant->dayCutoffHour, 'hint' => __('settings.day_cutoff_hint')]) ?>
                 <?= $this->partial('partials/field', ['name' => 'locale', 'label' => __('settings.locale'), 'type' => 'select', 'options' => ['ar' => 'العربية', 'en' => 'English'], 'value' => $restaurant->locale]) ?>
                 <?= $this->partial('partials/field', ['name' => 'receipt_footer', 'label' => __('settings.receipt_footer'), 'type' => 'textarea', 'value' => $restaurant->receiptFooter, 'attrs' => 'maxlength="255" rows="2"', 'class' => 'span-2']) ?>
             </div>

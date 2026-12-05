@@ -13,6 +13,7 @@ use App\Core\Validation\ValidationException;
 use App\Core\Validation\Validator;
 use App\Core\View\View;
 use App\Modules\Auth\Services\AuthService;
+use App\Modules\Terminals\Services\TerminalService;
 
 final class LoginController
 {
@@ -22,12 +23,13 @@ final class LoginController
         private View $view,
         private Translator $translator,
         private Config $config,
+        private TerminalService $terminals,
     ) {
     }
 
-    public function show(): Response
+    public function show(Request $request): Response
     {
-        return new Response($this->view->render('auth/login'));
+        return new Response($this->view->render('auth/login', ['paired' => $this->terminals->current($request) !== null]));
     }
 
     public function store(Request $request): RedirectResponse
@@ -55,9 +57,9 @@ final class LoginController
     }
 
     /** "/" sends signed-in users to their role's home, guests to the login page. */
-    public function home(): RedirectResponse
+    public function home(Request $request): RedirectResponse
     {
-        return new RedirectResponse($this->baseUrl() . '/login');
+        return new RedirectResponse($this->baseUrl() . ($this->terminals->current($request) !== null ? '/lock' : '/login'));
     }
 
     private function baseUrl(): string

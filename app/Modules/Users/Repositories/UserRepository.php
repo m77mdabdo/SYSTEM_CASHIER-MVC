@@ -51,6 +51,30 @@ final class UserRepository
         $this->db->execute('UPDATE users SET last_login_at = ? WHERE id = ?', [$at, $id]);
     }
 
+    /** A user's PIN hash, only if they belong to the given restaurant and are active. */
+    public function pinHash(int $restaurantId, int $userId): ?string
+    {
+        $hash = $this->db->scalar(
+            'SELECT pin_hash FROM users WHERE id = ? AND restaurant_id = ? AND is_active = 1',
+            [$userId, $restaurantId],
+        );
+
+        return is_string($hash) ? $hash : null;
+    }
+
+    /** @return list<User> active staff who can sign in with a PIN on this restaurant's devices */
+    public function withPin(int $restaurantId): array
+    {
+        $rows = $this->db->select(
+            'SELECT ' . self::COLUMNS . " FROM users
+             WHERE restaurant_id = ? AND is_active = 1 AND pin_hash IS NOT NULL
+             ORDER BY FIELD(role, 'cashier', 'manager', 'owner', 'kitchen'), name",
+            [$restaurantId],
+        );
+
+        return array_map(User::fromRow(...), $rows);
+    }
+
     // ---- Tenant-scoped
 
     /** @return list<User> */
@@ -125,6 +149,19 @@ final class UserRepository
     public function setPassword(int $id, string $hash): void
     {
         $this->db->execute('UPDATE users SET password_hash = ? WHERE id = ? AND restaurant_id = ?', [$hash, $id, $this->tenant->id()]);
+    }
+
+    public function setPin(int $id, ?string $hash): void
+    {
+        $this->db->execute('UPDATE users SET pin_hash = ? WHERE id = ? AND restaurant_id = ?', [$hash, $id, $this->tenant->id()]);
+    }
+
+    public function hasPin(int $id): bool
+    {
+        return $this->db->scalar(
+            'SELECT 1 FROM users WHERE id = ? AND restaurant_id = ? AND pin_hash IS NOT NULL',
+            [$id, $this->tenant->id()],
+        ) !== null;
     }
 
     public function countActiveOwners(): int

@@ -12,6 +12,8 @@ return static function (Router $router): void {
         $router->get('/', [ProfileController::class, 'show'], 'profile');
         $router->post('/', [ProfileController::class, 'update'], 'profile.update');
         $router->post('/password', [ProfileController::class, 'password'], 'profile.password');
+        $router->post('/pin', [ProfileController::class, 'pin'], 'profile.pin');
+        $router->post('/pin/delete', [ProfileController::class, 'removePin'], 'profile.pin.remove');
     });
 
     $router->group(['prefix' => 'staff', 'middleware' => ['auth', 'can:' . Permission::USERS_MANAGE]], function (Router $router): void {

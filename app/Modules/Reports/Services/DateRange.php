@@ -20,9 +20,9 @@ final class DateRange
      * Parse user input; anything invalid falls back to the last 7 days, and
      * ranges are clamped to MAX_DAYS so a report can never scan unbounded data.
      */
-    public static function fromInput(mixed $from, mixed $to, DateTimeImmutable $now, string $timezone): self
+    public static function fromInput(mixed $from, mixed $to, DateTimeImmutable $now, string $timezone, int $cutoffHour = 0): self
     {
-        $today = $now->setTimezone(new DateTimeZone($timezone))->setTime(0, 0);
+        $today = $now->setTimezone(new DateTimeZone($timezone))->modify("-{$cutoffHour} hours")->setTime(0, 0);
         $end = self::parse($to) ?? $today;
         $start = self::parse($from) ?? $end->modify('-6 days');
 
@@ -36,9 +36,9 @@ final class DateRange
         return new self($start->format('Y-m-d'), $end->format('Y-m-d'));
     }
 
-    public static function lastDays(int $days, DateTimeImmutable $now, string $timezone): self
+    public static function lastDays(int $days, DateTimeImmutable $now, string $timezone, int $cutoffHour = 0): self
     {
-        $today = $now->setTimezone(new DateTimeZone($timezone));
+        $today = $now->setTimezone(new DateTimeZone($timezone))->modify("-{$cutoffHour} hours");
 
         return new self($today->modify('-' . ($days - 1) . ' days')->format('Y-m-d'), $today->format('Y-m-d'));
     }

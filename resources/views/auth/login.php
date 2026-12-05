@@ -10,10 +10,13 @@
     <?= $this->partial('partials/field', ['name' => 'password', 'label' => __('attributes.password'), 'type' => 'password', 'attrs' => 'autocomplete="current-password" required dir="ltr"']) ?>
     <button class="btn btn--primary btn--lg btn--block" type="submit"><?= e(__('auth.login_button')) ?></button>
 </form>
+<?php if ($paired): ?>
+    <p class="auth__foot"><a class="link" href="<?= e(url('/lock')) ?>"><?= e(__('auth.use_pin')) ?></a></p>
+<?php endif ?>
 <p class="auth__foot"><?= e(__('auth.no_account')) ?> <a class="link" href="<?= e(url('/register')) ?>"><?= e(__('auth.register_link')) ?></a></p>
 <?php if (config('app.env') !== 'production'): ?>
     <div class="demo-box">
         <?= e(__('auth.demo_title')) ?>:
-        <bdi class="ltr">owner@demo.test · cashier@demo.test · kitchen@demo.test</bdi> — <?= e(__('auth.demo_password')) ?> <bdi class="ltr">Demo@12345</bdi>
+        <bdi class="ltr">owner@demo.test · cashier@demo.test · kitchen@demo.test</bdi> — <?= e(__('auth.demo_password')) ?> <bdi class="ltr">Demo@12345</bdi> · <?= e(__('auth.pin')) ?> <bdi class="ltr">2468</bdi>
     </div>
 <?php endif ?>

@@ -263,6 +263,16 @@
         }
     });
 
+    // PIN keypad on the lock screen (touch devices; typing still works).
+    document.addEventListener('click', (event) => {
+        const key = event.target.closest('[data-pin-pad] [data-key]');
+        if (!key) return;
+        const input = key.closest('form').querySelector('input[name="pin"]');
+        if (key.dataset.key === 'back') input.value = input.value.slice(0, -1);
+        else if (input.value.length < 6) input.value += key.dataset.key;
+        input.focus();
+    });
+
     function afterRender() {
         const flash = readJson('flash');
         if (flash.success) toast(flash.success, 'success');

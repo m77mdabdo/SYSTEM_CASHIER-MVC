@@ -11,7 +11,7 @@ final class RestaurantRepository
 {
     private const UPDATABLE = [
         'name', 'vat_number', 'phone', 'address', 'currency', 'tax_rate_bps',
-        'prices_include_tax', 'timezone', 'locale', 'receipt_footer', 'accent_color', 'logo_path',
+        'prices_include_tax', 'timezone', 'locale', 'receipt_footer', 'accent_color', 'logo_path', 'day_cutoff_hour',
     ];
 
     public function __construct(private Connection $db)
