@@ -29,6 +29,8 @@ final class Kernel
 
     public function handle(Request $request): Response
     {
+        $this->container->instance(Request::class, $request);
+
         try {
             $response = $this->pipeline(
                 $this->globalMiddleware,
