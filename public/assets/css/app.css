@@ -241,6 +241,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .label { font-size: 13px; font-weight: 600; color: var(--ink-700); }
 .hint { font-size: 12px; color: var(--ink-500); }
 .input, .select, .textarea {
+    display: block;
     width: 100%; min-height: 42px; padding: 9px 12px;
     background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px;
     transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
@@ -471,3 +472,29 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ticket__action--preparing { --btn-bg: var(--green-600); --btn-fg: #fff; --btn-line: var(--green-600); }
 .ticket__action--ready { --btn-bg: var(--paper-2); }
 @media (max-width: 960px) { .kds { grid-template-columns: 1fr; } }
+
+/* ==========================================================================
+   Charts (single series = one hue; validated: #c4720f passes contrast on white)
+   ========================================================================== */
+.chart { display: block; width: 100%; height: auto; max-height: 300px; direction: ltr; overflow: visible; }
+.chart__grid { stroke: var(--line); stroke-width: 1; }
+.chart__axis { stroke: var(--line-strong); stroke-width: 1; }
+.chart__tick { font-size: 11px; fill: var(--ink-500); text-anchor: end; font-variant-numeric: tabular-nums; }
+.chart__label { font-size: 11px; fill: var(--ink-500); text-anchor: middle; }
+.chart__peak { font-size: 11px; font-weight: 700; fill: var(--ink-900); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.chart__col { fill: var(--saffron-600); transition: fill .15s var(--ease); }
+.chart__hit { fill: transparent; }
+.chart__bar { outline: none; cursor: default; }
+.chart__bar:hover .chart__col, .chart__bar:focus-visible .chart__col { fill: var(--saffron-700); }
+.chart__bar:hover .chart__hit, .chart__bar:focus-visible .chart__hit { fill: rgb(16 18 22 / 4%); }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: middle; }
+.swatch--cash, .fill-cash { background: #c4720f; fill: #c4720f; }
+.swatch--card, .fill-card { background: #2c64c4; fill: #2c64c4; }
+.split { display: block; width: 100%; height: 12px; }
+.meter { display: block; width: 100%; min-width: 80px; height: 6px; }
+.meter__track { fill: var(--paper-2); }
+.meter__fill { fill: var(--saffron-600); }
+[dir="rtl"] .meter, [dir="rtl"] .split { transform: scaleX(-1); }
+.delta { font-size: 12px; font-weight: 600; }
+.delta--up { color: var(--green-600); }
+.delta--down { color: var(--red-600); }
