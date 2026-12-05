@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'pitch_title' => 'Run every counter from one screen.',
+    'pitch_body' => 'Take orders in seconds, send them straight to the kitchen and see your sales live — for one restaurant or fifty.',
+    'point_pos' => 'Fast, touch-friendly point of sale',
+    'point_kitchen' => 'Live kitchen display, no paper tickets',
+    'point_reports' => 'Daily sales, VAT and best sellers',
+    'login_title' => 'Sign in',
+    'login_subtitle' => 'Welcome back. Sign in to start your shift.',
+    'login_button' => 'Sign in',
+    'no_account' => 'New restaurant?',
+    'register_link' => 'Create an account',
+    'register_title' => 'Create your restaurant',
+    'register_subtitle' => 'Set up your restaurant and owner account. You can add staff and menu items right after.',
+    'register_button' => 'Create restaurant',
+    'have_account' => 'Already have an account?',
+    'login_link' => 'Sign in',
+    'failed' => 'These credentials do not match our records.',
+    'throttle' => 'Too many attempts. Try again in :minutes minute(s).',
+    'email_taken' => 'This email is already in use.',
+    'unauthenticated' => 'Please sign in to continue.',
+    'demo_title' => 'Demo accounts',
+    'demo_password' => 'Password for all:',
+];

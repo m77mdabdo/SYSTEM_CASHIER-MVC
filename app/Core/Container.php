@@ -58,6 +58,12 @@ final class Container
         $this->instances[$id] = $value;
     }
 
+    /** True when an instance or factory was registered (no autowiring fallback). */
+    public function bound(string $id): bool
+    {
+        return array_key_exists($id, $this->instances) || isset($this->factories[$id]);
+    }
+
     public function has(string $id): bool
     {
         return isset($this->instances[$id]) || isset($this->factories[$id]) || class_exists($id);

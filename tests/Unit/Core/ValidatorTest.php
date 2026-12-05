@@ -40,7 +40,7 @@ final class ValidatorTest extends TestCase
         } catch (ValidationException $e) {
             $errors = $e->errors();
             $this->assertSame(['name', 'email', 'price', 'type'], array_keys($errors));
-            $this->assertSame('The name field is required.', $errors['name'][0]);
+            $this->assertSame('The Name field is required.', $errors['name'][0]);
         }
     }
 

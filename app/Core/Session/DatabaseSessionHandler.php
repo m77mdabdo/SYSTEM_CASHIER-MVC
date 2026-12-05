@@ -52,7 +52,7 @@ final class DatabaseSessionHandler implements SessionHandlerInterface
         return true;
     }
 
-    public function gc(int $max_lifetime): int|false
+    public function gc(int $max_lifetime): int
     {
         return $this->db->execute('DELETE FROM sessions WHERE last_activity < ?', [time() - $max_lifetime]);
     }

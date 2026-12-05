@@ -6,6 +6,10 @@ namespace Tests;
 
 use App\Core\Database\Connection;
 use App\Core\Database\Migrator;
+use App\Modules\Auth\Services\AuthService;
+use App\Modules\Tenancy\TenantContext;
+use App\Modules\Users\Domain\User;
+use Tests\Support\Factory;
 
 /**
  * Integration tests run against a real MariaDB/MySQL database (pos_test).
@@ -16,6 +20,8 @@ abstract class DatabaseTestCase extends TestCase
     private static bool $migrated = false;
 
     protected Connection $db;
+
+    protected Factory $factory;
 
     protected function setUp(): void
     {
@@ -35,5 +41,18 @@ abstract class DatabaseTestCase extends TestCase
             }
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+
+        $this->factory = $this->make(Factory::class);
+    }
+
+    /** Sign the user in for the next requests (and resolve the tenant for direct service calls). */
+    protected function actingAs(User $user): User
+    {
+        $this->session()->put(AuthService::SESSION_KEY, $user->id);
+        $this->make(\App\Modules\Auth\Services\Auth::class)->setUser($user);
+        $restaurant = $this->make(\App\Modules\Tenancy\Repositories\RestaurantRepository::class)->find($user->restaurantId);
+        $this->make(TenantContext::class)->set($restaurant ?? throw new \LogicException());
+
+        return $user;
     }
 }
