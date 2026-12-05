@@ -69,7 +69,8 @@ final class AuthService
     {
         $this->session->regenerate();
         $this->session->put(self::SESSION_KEY, $user->id);
-        if ($user->locale !== null) {
+        // A language picked on the sign-in page wins over the saved preference.
+        if ($user->locale !== null && ! $this->session->has('locale')) {
             $this->session->put('locale', $user->locale);
         }
     }
