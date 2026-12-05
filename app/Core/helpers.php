@@ -214,3 +214,26 @@ if (! function_exists('active')) {
         return $path === $prefix || ($prefix !== '/' && str_starts_with($path, $prefix . '/')) ? 'is-active' : '';
     }
 }
+
+if (! function_exists('icon')) {
+    /** Inline reference to an icon in the SVG sprite (decorative, hidden from screen readers). */
+    function icon(string $name, string $class = ''): string
+    {
+        return '<svg class="icon ' . e($class) . '" aria-hidden="true" focusable="false"><use href="'
+            . e(url('assets/img/icons.svg')) . '#i-' . e($name) . '"></use></svg>';
+    }
+}
+
+if (! function_exists('json_script')) {
+    /**
+     * Data for JavaScript, as a non-executable JSON block (allowed by the CSP).
+     *
+     * @param array<string|int, mixed> $data
+     */
+    function json_script(string $id, array $data): string
+    {
+        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+
+        return '<script type="application/json" id="' . e($id) . '">' . $json . '</script>';
+    }
+}
