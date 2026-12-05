@@ -15,6 +15,7 @@ final class User
         public readonly ?string $locale,
         public readonly bool $isActive,
         public readonly ?string $lastLoginAt,
+        public readonly string $theme = 'system',
     ) {
     }
 
@@ -30,12 +31,18 @@ final class User
             $row['locale'] !== null ? (string) $row['locale'] : null,
             (bool) $row['is_active'],
             $row['last_login_at'] !== null ? (string) $row['last_login_at'] : null,
+            (string) ($row['theme'] ?? 'system'),
         );
     }
 
     public function can(string $permission): bool
     {
         return $this->isActive && $this->role->can($permission);
+    }
+
+    public function initials(): string
+    {
+        return mb_strtoupper(mb_substr(trim($this->name), 0, 1));
     }
 
     public function isOwner(): bool
