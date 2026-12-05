@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'menu' => 'Menu',
+    'current_order' => 'Current order',
+    'search' => 'Search the menu…',
+    'add_items' => 'Tap items to add them',
+    'empty_cart' => 'Tap items on the left to start an order.',
+    'pay' => 'Pay',
+    'paying' => 'Placing order…',
+    'change_due' => 'Change',
+    'order_placed' => 'Order placed',
+    'print' => 'Print receipt',
+    'new_order' => 'New order',
+    'clear' => 'Clear',
+    'clear_confirm' => 'Remove all items from this order?',
+    'pick_table' => 'Choose a table…',
+    'note_placeholder' => 'Note (e.g. no onions)',
+    'insufficient' => 'Cash received is less than the total',
+    'exact' => 'Exact',
+    'items_count' => ':count items',
+    'remove' => 'Remove',
+    'busy' => 'occupied',
+    'no_match' => 'No items match.',
+    'offline_retry' => 'No connection. The order was not lost — press Pay again to retry safely.',
+    'cash_received' => 'Cash received',
+];
