@@ -1,15 +1,18 @@
 /**
- * Shared front-end behaviour (no framework, no inline scripts — CSP friendly).
- * Exposes window.POS = { api, toast, t, money, confirm }.
+ * Shared front-end behaviour. No framework, no inline scripts (strict CSP).
+ * - Instant navigation for back-office pages: links and GET forms load the next
+ *   page with fetch and swap only the main area (no full reload, history kept).
+ * - JSON API helper with CSRF, toasts, confirm dialogs.
+ * Exposes window.POS = { api, toast, t, money, confirm, readJson, ApiError }.
  */
 (() => {
     'use strict';
 
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
-    const strings = readJson('i18n');
+    const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+    let strings = readJson('i18n');
 
-    function readJson(id) {
-        const node = document.getElementById(id);
+    function readJson(id, root = document) {
+        const node = root.getElementById ? root.getElementById(id) : root.querySelector(`#${id}`);
         if (!node) return {};
         try { return JSON.parse(node.textContent || '{}'); } catch { return {}; }
     }
@@ -24,45 +27,50 @@
     function money(minor) {
         const sign = minor < 0 ? '-' : '';
         const abs = Math.abs(minor);
-        const whole = Math.floor(abs / 100).toLocaleString('en-US');
-        return `${sign}${whole}.${String(abs % 100).padStart(2, '0')}`;
+        return `${sign}${Math.floor(abs / 100).toLocaleString('en-US')}.${String(abs % 100).padStart(2, '0')}`;
     }
 
     class ApiError extends Error {
-        constructor(message, status, errors = {}) {
+        constructor(message, status, errors = {}, data = null) {
             super(message);
             this.status = status;
             this.errors = errors;
+            this.data = data;
         }
     }
 
     async function api(url, { method = 'GET', body, headers = {}, signal } = {}) {
-        const response = await fetch(url, {
-            method,
-            signal,
-            credentials: 'same-origin',
-            headers: {
-                Accept: 'application/json',
-                ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-                ...(method !== 'GET' ? { 'X-CSRF-Token': csrf } : {}),
-                ...headers,
-            },
-            body: body !== undefined ? JSON.stringify(body) : undefined,
-        });
+        let response;
+        try {
+            response = await fetch(url, {
+                method,
+                signal,
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+                    ...(method !== 'GET' ? { 'X-CSRF-Token': csrf() } : {}),
+                    ...headers,
+                },
+                body: body !== undefined ? JSON.stringify(body) : undefined,
+            });
+        } catch (error) {
+            if (error.name === 'AbortError') throw error;
+            throw new ApiError(t('js.network_error'), 0);
+        }
 
         if (response.status === 304) return { status: 304, data: null, response };
-
         let data = null;
         try { data = await response.json(); } catch { data = null; }
 
         if (!response.ok) {
             if (response.status === 401) window.location.reload();
-            throw new ApiError(data?.message || t('js.network_error'), response.status, data?.errors || {});
+            throw new ApiError(data?.message || t('js.network_error'), response.status, data?.errors || {}, data);
         }
         return { status: response.status, data, response };
     }
 
-    function toast(message, type = 'info', timeout = 3800) {
+    function toast(message, type = 'info', timeout = 3600) {
         let stack = document.querySelector('.toast-stack');
         if (!stack) {
             stack = document.createElement('div');
@@ -87,7 +95,7 @@
                 <form method="dialog">
                     <div class="dialog__body">
                         <h2 class="dialog__title"></h2>
-                        <p class="muted js-message"></p>
+                        <p class="secondary js-message"></p>
                         ${withReason ? `<div class="field"><label class="label" for="dlg-reason"></label>
                             <textarea id="dlg-reason" class="textarea" required maxlength="255"></textarea></div>` : ''}
                     </div>
@@ -117,45 +125,128 @@
         });
     }
 
-    // Forms with data-confirm ask before submitting; data-confirm-reason adds a required reason field.
-    document.addEventListener('submit', async (event) => {
-        const form = event.target;
-        if (!(form instanceof HTMLFormElement) || !form.dataset.confirm || form.dataset.confirmed === '1') return;
-        event.preventDefault();
-        const result = await confirmDialog({
-            title: form.dataset.confirmTitle,
-            message: form.dataset.confirm,
-            confirmLabel: form.dataset.confirmLabel,
-            withReason: form.hasAttribute('data-confirm-reason'),
-        });
-        if (!result) return;
-        if (form.hasAttribute('data-confirm-reason')) {
-            let input = form.querySelector('input[name="reason"]');
-            if (!input) {
-                input = Object.assign(document.createElement('input'), { type: 'hidden', name: 'reason' });
-                form.append(input);
+    // ------------------------------------------------------------ instant navigation
+    const progress = () => document.querySelector('.nav-progress');
+    const prefetched = new Map();
+
+    function canSwap(url) {
+        return url.origin === location.origin
+            && document.querySelector('[data-main]') !== null
+            && !document.body.hasAttribute('data-full-page');
+    }
+
+    function fetchPage(url) {
+        const key = url.toString();
+        const cached = prefetched.get(key);
+        if (cached && Date.now() - cached.at < 10_000) return cached.promise;
+        const promise = fetch(key, { credentials: 'same-origin', headers: { Accept: 'text/html', 'X-Instant': '1' } })
+            .then(async (response) => ({ response, html: await response.text() }));
+        prefetched.set(key, { at: Date.now(), promise });
+        return promise;
+    }
+
+    async function visit(url, { push = true } = {}) {
+        progress()?.classList.add('is-loading');
+        try {
+            const { response, html } = await fetchPage(url);
+            prefetched.clear();
+            const finalUrl = new URL(response.url);
+            const next = new DOMParser().parseFromString(html, 'text/html');
+            const main = next.querySelector('[data-main]');
+            if (!response.ok && response.status !== 404 && response.status !== 403 || !main || next.body.hasAttribute('data-full-page')) {
+                location.assign(finalUrl);
+                return;
             }
-            input.value = result.reason;
+            document.title = next.title;
+            document.querySelector('[data-main]').replaceWith(main);
+            const nav = next.querySelector('[data-nav]');
+            if (nav) document.querySelector('[data-nav]')?.replaceWith(nav);
+            const token = next.querySelector('meta[name="csrf-token"]')?.content;
+            if (token) document.querySelector('meta[name="csrf-token"]').content = token;
+            strings = { ...strings, ...readJson('i18n', next) };
+            if (push) history.pushState({ instant: true }, '', finalUrl);
+            else if (finalUrl.href !== location.href) history.replaceState({ instant: true }, '', finalUrl);
+            window.scrollTo(0, 0);
+            document.querySelector('.sidebar')?.classList.remove('is-open');
+            afterRender();
+        } catch {
+            location.assign(url);
+        } finally {
+            progress()?.classList.remove('is-loading');
         }
-        form.dataset.confirmed = '1';
-        form.requestSubmit();
+    }
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href]');
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (link.target || link.hasAttribute('download') || link.hasAttribute('data-full')) return;
+        const url = new URL(link.href, location.href);
+        if (!canSwap(url) || (url.pathname === location.pathname && url.search === location.search && url.hash)) return;
+        event.preventDefault();
+        visit(url);
     });
 
-    // Prevent double submits on regular forms.
-    document.addEventListener('submit', (event) => {
+    // Prefetch on hover so most clicks render instantly.
+    document.addEventListener('pointerover', (event) => {
+        const link = event.target.closest?.('a[href]');
+        if (!link || link.target || link.hasAttribute('data-full') || link.hasAttribute('download')) return;
+        const url = new URL(link.href, location.href);
+        if (canSwap(url) && url.href !== location.href) fetchPage(url).catch(() => prefetched.delete(url.toString()));
+    }, { passive: true });
+
+    window.addEventListener('popstate', () => {
+        if (document.querySelector('[data-main]')) visit(new URL(location.href), { push: false });
+    });
+
+    // ------------------------------------------------------------ forms
+    document.addEventListener('submit', async (event) => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
+
+        // Forms with data-confirm ask first; data-confirm-reason adds a required reason.
+        if (form.dataset.confirm && form.dataset.confirmed !== '1') {
+            event.preventDefault();
+            const result = await confirmDialog({
+                title: form.dataset.confirmTitle,
+                message: form.dataset.confirm,
+                confirmLabel: form.dataset.confirmLabel,
+                withReason: form.hasAttribute('data-confirm-reason'),
+            });
+            if (!result) return;
+            if (form.hasAttribute('data-confirm-reason')) {
+                let input = form.querySelector('input[name="reason"]');
+                if (!input) {
+                    input = Object.assign(document.createElement('input'), { type: 'hidden', name: 'reason' });
+                    form.append(input);
+                }
+                input.value = result.reason;
+            }
+            form.dataset.confirmed = '1';
+            form.requestSubmit(event.submitter ?? undefined);
+            return;
+        }
+
+        // GET forms (filters, search) navigate instantly.
+        if ((form.method || 'get').toLowerCase() === 'get' && !form.hasAttribute('data-full')) {
+            const url = new URL(form.action || location.href, location.href);
+            url.search = new URLSearchParams(new FormData(form)).toString();
+            if (canSwap(url)) {
+                event.preventDefault();
+                visit(url);
+                return;
+            }
+        }
+
+        // Guard against double submits.
         const button = event.submitter;
         if (button) setTimeout(() => button.classList.add('is-loading'), 0);
     });
 
-    // Selects that submit their form on change (filters).
     document.addEventListener('change', (event) => {
         const el = event.target;
         if (el instanceof HTMLElement && el.matches('[data-autosubmit]')) el.closest('form')?.requestSubmit();
     });
 
-    // Mobile sidebar.
     document.addEventListener('click', (event) => {
         const toggle = event.target.closest('[data-toggle-sidebar]');
         const sidebar = document.querySelector('.sidebar');
@@ -163,10 +254,21 @@
         if (sidebar?.classList.contains('is-open') && !event.target.closest('.sidebar')) sidebar.classList.remove('is-open');
     });
 
-    // Server flash messages → toasts.
-    const flash = readJson('flash');
-    if (flash.success) toast(flash.success, 'success');
-    if (flash.error) toast(flash.error, 'error', 6000);
+    // Colour inputs mirror into their text field (settings).
+    document.addEventListener('input', (event) => {
+        const el = event.target;
+        if (el instanceof HTMLInputElement && el.dataset.mirror) {
+            const target = document.getElementById(el.dataset.mirror);
+            if (target) target.value = el.value;
+        }
+    });
 
+    function afterRender() {
+        const flash = readJson('flash');
+        if (flash.success) toast(flash.success, 'success');
+        if (flash.error) toast(flash.error, 'error', 6000);
+    }
+
+    afterRender();
     window.POS = { api, toast, t, money, confirm: confirmDialog, readJson, ApiError };
 })();
