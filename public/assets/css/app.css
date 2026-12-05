@@ -506,3 +506,13 @@ button.badge { border: 0; cursor: pointer; }
 .dot--warn { background: var(--warn); }
 .shift-report__note { margin-top: 16px; padding: 12px; border-radius: var(--r); background: var(--surface-2); color: var(--text-2); font-size: 13px; }
 @media print { .shift-report { grid-template-columns: 1fr; } }
+.input--narrow { width: 72px; flex: none; }
+.input--price { width: 96px; flex: none; text-align: end; }
+.group-head { gap: 8px; }
+.group-head__name { flex: 1; min-width: 0; font-weight: 600; }
+.group-head__limit { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.group-rule { padding: 8px 20px 0; font-size: 12px; color: var(--text-3); }
+.row-form--add .input { background: var(--surface-2); }
+.choice-list { display: grid; gap: 10px; margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--line); }
+.choice-list legend { float: left; width: 100%; margin-bottom: 4px; }
+.select--sm { min-height: 32px; padding-block: 4px; font-size: 13px; width: auto; }

@@ -33,6 +33,20 @@ foreach ($categories as $category) {
             <input type="checkbox" name="is_available" value="1" <?= old('is_available', ($item?->isAvailable ?? true) ? '1' : '0') === '1' ? 'checked' : '' ?>>
             <span class="switch__track"></span><?= e(__('catalog.available_for_sale')) ?>
         </label>
+        <?php if ($groups !== []): ?>
+            <?php $picked = array_map('intval', (array) old('modifier_groups', $selectedGroups)); ?>
+            <fieldset class="choice-list">
+                <legend class="label"><?= e(__('catalog.modifier_groups')) ?></legend>
+                <?php foreach ($groups as $group): ?>
+                    <label class="checkbox">
+                        <input type="checkbox" name="modifier_groups[]" value="<?= e($group->id) ?>" <?= in_array($group->id, $picked, true) ? 'checked' : '' ?>>
+                        <span><?= e($group->name) ?> <span class="muted small">· <?= e(implode('، ', array_map(static fn ($m) => $m->name, $group->modifiers))) ?></span></span>
+                    </label>
+                <?php endforeach ?>
+            </fieldset>
+        <?php else: ?>
+            <p class="hint"><?= e(__('catalog.no_groups_yet')) ?> <a class="link" href="<?= e(url('/catalog/modifiers')) ?>"><?= e(__('catalog.modifiers')) ?></a></p>
+        <?php endif ?>
     </div>
     <div class="card__foot form-actions">
         <a class="btn" href="<?= e(url('/catalog/items')) ?>"><?= e(__('common.cancel')) ?></a>

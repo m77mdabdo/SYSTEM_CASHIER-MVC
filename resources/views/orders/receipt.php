@@ -31,7 +31,7 @@
         <tbody>
         <?php foreach ($order->items as $item): ?>
             <tr>
-                <td><?= e($item['name']) ?><?php if ($item['note']): ?><small><?= e($item['note']) ?></small><?php endif ?></td>
+                <td><?= e($item['name']) ?><?php foreach ($item['modifiers'] as $modifier): ?><small><?= e($modifier['name']) ?><?= $modifier['price_minor'] > 0 ? ' +' . e(money($modifier['price_minor'], false)) : '' ?></small><?php endforeach ?><?php if ($item['note']): ?><small><?= e($item['note']) ?></small><?php endif ?></td>
                 <td class="n"><?= e($item['quantity']) ?> × <?= e(money($item['unit_price_minor'], false)) ?></td>
                 <td class="n"><?= e(money($item['line_total_minor'], false)) ?></td>
             </tr>

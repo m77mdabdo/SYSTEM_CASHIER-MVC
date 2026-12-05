@@ -81,10 +81,15 @@ final class DemoSeeder
 
         $itemIds = [];
         $sort = 0;
+        // Two stations: drinks and desserts go to the cold bar, everything else to the hot kitchen.
+        $hot = $this->db->insert('INSERT INTO kitchen_stations (restaurant_id, name, sort_order) VALUES (?, ?, 1)', [$restaurantId, 'المطبخ الساخن']);
+        $cold = $this->db->insert('INSERT INTO kitchen_stations (restaurant_id, name, sort_order) VALUES (?, ?, 2)', [$restaurantId, 'البار البارد']);
+        $byName = [];
         foreach (self::MENU as $category => $items) {
-            $categoryId = $this->db->insert('INSERT INTO categories (restaurant_id, name, sort_order) VALUES (?, ?, ?)', [$restaurantId, $category, $sort++]);
+            $station = in_array($category, ['المشروبات', 'الحلويات'], true) ? $cold : $hot;
+            $categoryId = $this->db->insert('INSERT INTO categories (restaurant_id, station_id, name, sort_order) VALUES (?, ?, ?, ?)', [$restaurantId, $station, $category, $sort++]);
             foreach ($items as $i => [$name, $price]) {
-                $itemIds[] = $this->db->insert(
+                $itemIds[] = $byName[$name] = $this->db->insert(
                     'INSERT INTO menu_items (restaurant_id, category_id, sku, name, price_minor, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
                     [$restaurantId, $categoryId, sprintf('D%02d%02d', $sort, $i + 1), $name, $price, $i],
                 );
@@ -99,6 +104,7 @@ final class DemoSeeder
 
         $count = $this->seedOrders($staff['cashier'], $itemIds, $tableIds);
         $out("{$count} orders created over the last 14 days.");
+        $this->seedModifiers($restaurantId, $byName);
         $out('Sign in with owner@demo.test / ' . self::PASSWORD);
     }
 
@@ -106,6 +112,33 @@ final class DemoSeeder
      * @param list<int> $itemIds
      * @param list<int> $tableIds
      */
+    /** @param array<string, int> $items menu item ids by name */
+    private function seedModifiers(int $restaurantId, array $items): void
+    {
+        $groups = [
+            'الحجم' => [1, 1, [['عادي', 0], ['كبير', 500]], ['شاورما دجاج', 'شاورما لحم', 'برجر لحم', 'زنجر']],
+            'إضافات' => [0, 3, [['جبنة', 300], ['هالبينو', 200], ['صوص حار', 0], ['بطاطس داخل الساندويتش', 300]], ['شاورما دجاج', 'شاورما لحم', 'برجر لحم', 'زنجر', 'فلافل']],
+            'بدون' => [0, 4, [['بدون بصل', 0], ['بدون مخلل', 0], ['بدون ثوم', 0], ['بدون طماطم', 0]], ['شاورما دجاج', 'شاورما لحم', 'برجر لحم', 'زنجر', 'فلافل']],
+            'السكر' => [1, 1, [['بدون سكر', 0], ['سكر خفيف', 0], ['سكر عادي', 0]], ['عصير برتقال طازج', 'ليمون بالنعناع', 'شاي']],
+        ];
+        $order = 0;
+        foreach ($groups as $name => [$min, $max, $options, $on]) {
+            $groupId = $this->db->insert(
+                'INSERT INTO modifier_groups (restaurant_id, name, min_select, max_select, sort_order) VALUES (?, ?, ?, ?, ?)',
+                [$restaurantId, $name, $min, $max, ++$order],
+            );
+            foreach ($options as $i => [$option, $price]) {
+                $this->db->insert(
+                    'INSERT INTO modifiers (restaurant_id, modifier_group_id, name, price_minor, sort_order) VALUES (?, ?, ?, ?, ?)',
+                    [$restaurantId, $groupId, $option, $price, $i],
+                );
+            }
+            foreach ($on as $item) {
+                $this->db->insert('INSERT INTO menu_item_modifier_groups (menu_item_id, modifier_group_id, sort_order) VALUES (?, ?, ?)', [$items[$item], $groupId, $order]);
+            }
+        }
+    }
+
     private function seedOrders(int $cashierId, array $itemIds, array $tableIds): int
     {
         mt_srand(2026);

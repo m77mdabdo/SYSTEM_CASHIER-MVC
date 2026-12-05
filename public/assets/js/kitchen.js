@@ -22,9 +22,30 @@
     let audio = null;
     let failures = 0;
 
+    // A screen can follow one station (grill, drinks…); remembered on this device.
+    const stationSelect = document.getElementById('kds-station');
+    let station = '';
+    try { station = localStorage.getItem(cfg.storage_key) ?? ''; } catch { /* storage may be blocked */ }
+    if (stationSelect) {
+        if (![...stationSelect.options].some((o) => o.value === station)) station = '';
+        stationSelect.value = station;
+        stationSelect.addEventListener('change', () => {
+            station = stationSelect.value;
+            try { localStorage.setItem(cfg.storage_key, station); } catch { /* ignore */ }
+            etag = null;
+            known = new Set();
+            clearTimeout(timer);
+            poll();
+        });
+    } else {
+        station = '';
+    }
+    let timer = null;
+
     async function poll() {
         try {
-            const response = await fetch(cfg.feed, {
+            const url = station ? `${cfg.feed}?station=${encodeURIComponent(station)}` : cfg.feed;
+            const response = await fetch(url, {
                 credentials: 'same-origin',
                 cache: 'no-store',
                 headers: { Accept: 'application/json', ...(etag ? { 'If-None-Match': etag } : {}) },
@@ -48,7 +69,7 @@
             status.textContent = t('kitchen.offline');
         } finally {
             // Back off gently when the network is down.
-            setTimeout(poll, failures === 0 ? cfg.interval : Math.min(30000, cfg.interval * 2 ** failures));
+            timer = setTimeout(poll, failures === 0 ? cfg.interval : Math.min(30000, cfg.interval * 2 ** failures));
         }
     }
 
@@ -97,6 +118,12 @@
             const name = document.createElement('span');
             name.textContent = item.name;
             li.append(qty, name);
+            if (item.modifiers && item.modifiers.length) {
+                const mods = document.createElement('small');
+                mods.className = 'ticket__mods';
+                mods.textContent = item.modifiers.join(' · ');
+                li.append(mods);
+            }
             if (item.note) {
                 const note = document.createElement('small');
                 note.textContent = item.note;

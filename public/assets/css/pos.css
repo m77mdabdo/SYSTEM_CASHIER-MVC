@@ -86,3 +86,22 @@
 .pos-gate__card p { color: var(--text-3); margin-bottom: 8px; }
 [dir="rtl"] .pos-gate { inset: var(--topbar) var(--sidebar) 0 0; }
 @media (max-width: 900px) { .pos-gate, [dir="rtl"] .pos-gate { inset: var(--topbar) 0 0 0; } }
+
+/* Modifiers */
+.cart__mods { font-size: 12px; color: var(--text-2); line-height: 1.4; }
+.dialog--mods { width: min(560px, calc(100vw - 32px)); }
+.dialog--mods .dialog__body { max-height: min(70vh, 640px); overflow-y: auto; }
+.mods { display: grid; gap: 20px; }
+.mods__group { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
+.mods__group legend { display: flex; align-items: baseline; justify-content: space-between; width: 100%; padding: 0; margin-bottom: 8px; font-weight: 600; }
+.mods__group legend small { font-weight: 400; font-size: 12px; color: var(--text-3); }
+.mods__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.mods__option {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 8px 12px;
+    border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text);
+    font: inherit; text-align: start; cursor: pointer; transition: border-color .12s var(--ease), background-color .12s var(--ease);
+}
+.mods__option small { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.mods__option:hover { background: var(--surface-2); }
+.mods__option[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent); }
+.mods__option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -24,4 +24,9 @@ return [
     'no_match' => 'لا توجد أصناف مطابقة.',
     'offline_retry' => 'لا يوجد اتصال. الطلب لم يضِع — اضغط دفع مرة أخرى للمحاولة بأمان.',
     'cash_received' => 'المبلغ المستلم',
+    'cancel' => 'إلغاء',
+    'mods_pick' => 'اختر :count',
+    'mods_range' => 'اختر من :min إلى :max',
+    'mods_optional' => 'اختياري، حتى :max',
+    'mods_add' => 'إضافة',
 ];
