@@ -18,6 +18,9 @@ abstract class TestCase extends BaseTestCase
 
     protected FrozenClock $clock;
 
+    /** @var array<string, string> cookies the "browser" sends with every request */
+    protected array $cookies = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -45,7 +48,7 @@ abstract class TestCase extends BaseTestCase
     /** @param array<string, mixed> $data */
     protected function get(string $uri, array $data = [], array $headers = []): Response
     {
-        return $this->app->handle(Request::create('GET', $uri, $data, $headers));
+        return $this->app->handle(Request::create('GET', $uri, $data, $headers)->withCookies($this->cookies));
     }
 
     /**
@@ -57,7 +60,7 @@ abstract class TestCase extends BaseTestCase
     {
         $data += ['_token' => $this->session()->token()];
 
-        return $this->app->handle(Request::create('POST', $uri, $data, $headers));
+        return $this->app->handle(Request::create('POST', $uri, $data, $headers)->withCookies($this->cookies));
     }
 
     /** @param array<string, mixed> $payload */
@@ -65,7 +68,7 @@ abstract class TestCase extends BaseTestCase
     {
         $headers += ['X-CSRF-Token' => $this->session()->token(), 'Accept' => 'application/json'];
 
-        return $this->app->handle(Request::create('POST', $uri, [], $headers, (string) json_encode($payload)));
+        return $this->app->handle(Request::create('POST', $uri, [], $headers, (string) json_encode($payload))->withCookies($this->cookies));
     }
 
     protected function assertRedirectsTo(string $path, Response $response): void
