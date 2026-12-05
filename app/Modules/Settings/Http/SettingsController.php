@@ -12,6 +12,7 @@ use App\Core\I18n\Translator;
 use App\Core\Session\Session;
 use App\Core\Validation\Validator;
 use App\Core\View\View;
+use App\Modules\Branding\Services\BrandService;
 use App\Modules\Settings\Services\SettingsService;
 use App\Modules\Tenancy\TenantContext;
 
@@ -19,6 +20,7 @@ final class SettingsController
 {
     public function __construct(
         private SettingsService $service,
+        private BrandService $brand,
         private TenantContext $tenant,
         private Validator $validator,
         private View $view,
@@ -35,6 +37,25 @@ final class SettingsController
             'timezones' => (array) $this->config->get('app.timezones'),
             'currencies' => SettingsService::CURRENCIES,
         ]));
+    }
+
+    /** Accent colour and logo (multipart form). */
+    public function brand(Request $request): RedirectResponse
+    {
+        $input = $this->validator->validate($request->all(), [
+            'accent_color' => 'nullable|string|regex:/^#[0-9a-fA-F]{6}$/',
+            'remove_logo' => 'boolean',
+        ]);
+
+        $this->brand->setAccent($input['accent_color'] ?? null);
+        if (! empty($input['remove_logo'])) {
+            $this->brand->removeLogo();
+        } elseif (($logo = $request->file('logo')) !== null) {
+            $this->brand->storeLogo($logo);
+        }
+        $this->session->flash('flash.success', $this->translator->get('common.saved'));
+
+        return new RedirectResponse(rtrim((string) $this->config->get('app.url'), '/') . '/settings', 303);
     }
 
     public function update(Request $request): RedirectResponse
