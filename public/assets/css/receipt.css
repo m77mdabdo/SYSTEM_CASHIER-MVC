@@ -1,0 +1,36 @@
+/* 80 mm thermal receipt. Screen preview + print. */
+@font-face { font-family: "Plex Arabic"; font-weight: 400; src: url("../fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Plex Arabic"; font-weight: 700; src: url("../fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Plex Arabic"; font-weight: 400; src: url("../fonts/ibm-plex-sans-arabic-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: "Plex Arabic"; font-weight: 700; src: url("../fonts/ibm-plex-sans-arabic-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: #e9e6df; font-family: "Plex Arabic", system-ui, sans-serif; color: #000; font-size: 12.5px; line-height: 1.45; }
+.receipt { width: 80mm; margin: 16px auto; padding: 5mm 4mm; background: #fff; box-shadow: 0 8px 28px rgb(0 0 0 / 16%); }
+.center { text-align: center; }
+h1 { margin: 0 0 2px; font-size: 17px; }
+p { margin: 0; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+.doc-title { margin-top: 6px; padding: 3px 0; border-block: 1px dashed #000; font-weight: 700; }
+.big-number { margin: 8px 0; text-align: center; font-size: 30px; font-weight: 700; letter-spacing: .04em; }
+dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
+dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.meta { padding-bottom: 6px; border-bottom: 1px dashed #000; }
+.lines { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.lines th { text-align: start; font-size: 11px; border-bottom: 1px solid #000; padding: 2px 0; }
+.lines td { padding: 3px 0; vertical-align: top; border-bottom: 1px dotted #bbb; }
+.lines small { display: block; color: #444; font-size: 11px; }
+.n { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.totals { padding-top: 4px; border-top: 1px dashed #000; }
+.totals .grand { font-size: 16px; font-weight: 700; padding: 3px 0; }
+.void { margin-top: 8px; padding: 4px; border: 2px solid #000; font-weight: 700; font-size: 16px; }
+.qr { display: block; width: 34mm; height: 34mm; margin: 10px auto 6px; image-rendering: pixelated; }
+footer { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #000; }
+.toolbar { position: sticky; top: 0; display: flex; justify-content: center; gap: 8px; padding: 10px; background: #171a20; }
+.tool { min-height: 38px; padding: 0 18px; border: 0; border-radius: 10px; background: #e0891c; color: #1b1206; font: inherit; font-weight: 700; cursor: pointer; }
+@page { size: 80mm auto; margin: 0; }
+@media print {
+    body { background: #fff; }
+    .toolbar { display: none; }
+    .receipt { margin: 0; box-shadow: none; width: 100%; }
+}
