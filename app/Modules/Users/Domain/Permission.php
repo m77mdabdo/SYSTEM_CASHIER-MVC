@@ -17,6 +17,7 @@ final class Permission
     public const TABLES_MANAGE = 'tables.manage';
     public const USERS_MANAGE = 'users.manage';
     public const REPORTS_VIEW = 'reports.view';
+    public const DEVICES_MANAGE = 'devices.manage';
     public const SETTINGS_MANAGE = 'settings.manage';
     public const AUDIT_VIEW = 'audit.view';
 

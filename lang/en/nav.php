@@ -16,5 +16,7 @@ return [
     'staff' => 'Staff',
     'settings' => 'Settings',
     'audit' => 'Audit log',
+    'devices' => 'Devices',
+    'lock' => 'Switch user',
     'logout' => 'Log out',
 ];

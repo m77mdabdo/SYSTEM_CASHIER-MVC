@@ -25,6 +25,7 @@ final class RolePermissionTest extends TestCase
             Permission::TABLES_MANAGE => [true, true, false, false],
             Permission::USERS_MANAGE => [true, true, false, false],
             Permission::REPORTS_VIEW => [true, true, false, false],
+            Permission::DEVICES_MANAGE => [true, true, false, false],
             Permission::SETTINGS_MANAGE => [true, false, false, false],
             Permission::AUDIT_VIEW => [true, false, false, false],
         ];
