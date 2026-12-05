@@ -146,3 +146,31 @@ sequenceDiagram
 ## 6. Receipt
 
 `GET /orders/{id}/receipt` renders an 80 mm print layout: restaurant name, VAT number, order number, date/time in the restaurant's zone, line items, subtotal, VAT, total, paid, change, and a ZATCA phase-1 QR code (TLV: seller name, VAT number, timestamp, total, VAT — base64). The page calls `window.print()` from its own script file.
+
+## 7. Paired devices, PIN sign-in and shifts
+
+```mermaid
+sequenceDiagram
+    participant M as Manager
+    participant D as Counter device
+    participant S as Server
+    M->>S: POST /devices/pair (name, register)
+    S-->>D: Set-Cookie pos_device = id.token (sha256(token) stored)
+    D->>S: GET /lock (cookie) → staff with a PIN
+    D->>S: POST /lock (user, PIN) — throttled per user and per device
+    D->>S: POST /shift/open (opening float)
+    Note over S: open_register_id is UNIQUE: one open shift per register
+    D->>S: POST /pos/orders → order.shift_id = open shift (422 if none)
+    D->>S: POST /shift/cash (paid in / out, reason)
+    D->>S: POST /shift/close (counted cash, blind)
+    S->>S: expected = float + cash sales + paid in − paid out
+    S-->>M: Z report: expected, counted, over/short (audited)
+```
+
+- The trading day ends at `restaurants.day_cutoff_hour` (default 04:00), so a
+  shift that runs past midnight stays on one business date.
+- Devices without a register (one browser at a small counter) keep selling
+  without shifts; once a device is linked to a register, sales need an open shift.
+- Cancelled orders are refunded, so they count as neither cash nor card sales.
+- A retried order request returns the original order even if the shift has
+  closed since, so a network retry never fails or charges twice.

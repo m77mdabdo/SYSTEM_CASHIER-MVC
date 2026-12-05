@@ -499,3 +499,10 @@ button.badge { border: 0; cursor: pointer; }
 .rows > li + li { border-top: 1px solid var(--line); }
 .row-form { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
 .row-form .input { flex: 1; min-width: 0; }
+
+/* ---- Status dot */
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
+.dot--ok { background: var(--ok); }
+.dot--warn { background: var(--warn); }
+.shift-report__note { margin-top: 16px; padding: 12px; border-radius: var(--r); background: var(--surface-2); color: var(--text-2); font-size: 13px; }
+@media print { .shift-report { grid-template-columns: 1fr; } }

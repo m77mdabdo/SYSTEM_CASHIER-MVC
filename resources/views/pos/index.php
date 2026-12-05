@@ -25,6 +25,16 @@ $this->share('jsStrings', $jsStrings);
 <?php $this->section('content_class') ?>content--pos<?php $this->end() ?>
 <?php $this->section('scripts') ?><script src="<?= e(asset('js/pos.js')) ?>" defer></script><?php $this->end() ?>
 <?= json_script('pos-data', $data) ?>
+<?php if ($device?->registerId !== null && $shift === null): ?>
+    <div class="pos-gate" role="alert">
+        <div class="pos-gate__card">
+            <span class="pos-gate__icon" aria-hidden="true"><?= icon('wallet') ?></span>
+            <h2><?= e(__('shifts.gate_title', ['register' => (string) $device->registerName])) ?></h2>
+            <p><?= e(__('shifts.gate_body')) ?></p>
+            <a class="btn btn--primary btn--lg" href="<?= e(url('/shift')) ?>"><?= e(__('shifts.open_shift')) ?></a>
+        </div>
+    </div>
+<?php endif ?>
 <div class="pos" id="pos">
     <section class="pos__menu" aria-label="<?= e(__('pos.menu')) ?>">
         <div class="pos__toolbar">
@@ -33,6 +43,12 @@ $this->share('jsStrings', $jsStrings);
                 <input class="input" type="search" id="pos-search" placeholder="<?= e(__('pos.search')) ?>" autocomplete="off" aria-label="<?= e(__('pos.search')) ?>">
                 <span class="kbd" aria-hidden="true">/</span>
             </div>
+            <?php if ($device?->registerId !== null): ?>
+                <a class="btn btn--lg pos__shift" href="<?= e(url('/shift')) ?>">
+                    <span class="dot <?= $shift !== null ? 'dot--ok' : 'dot--warn' ?>" aria-hidden="true"></span>
+                    <span><?= e($shift !== null ? __('shifts.shift_open_short', ['time' => local_time($shift->openedAt, 'H:i')]) : __('shifts.no_shift_short')) ?></span>
+                </a>
+            <?php endif ?>
         </div>
         <div class="chips pos__cats" id="pos-categories" role="toolbar" aria-label="<?= e(__('nav.categories')) ?>">
             <button class="chip" type="button" data-category="" aria-pressed="true"><?= e(__('common.all')) ?></button>
