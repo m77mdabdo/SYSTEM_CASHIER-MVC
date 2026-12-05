@@ -99,8 +99,11 @@ final class OrderRepository implements OrderRepositoryInterface
         $clause = implode(' AND ', $where);
 
         $total = (int) $this->db->scalar("SELECT COUNT(*) FROM orders o WHERE {$clause}", $bindings);
+        // Within one business day the daily number follows placement order and is indexed
+        // (restaurant_id, business_date, number), which avoids a filesort.
+        $order = ! empty($filters['date']) ? 'o.number DESC' : 'o.placed_at DESC, o.id DESC';
         $rows = $this->db->select(
-            self::SELECT . " WHERE {$clause} ORDER BY o.placed_at DESC, o.id DESC LIMIT ? OFFSET ?",
+            self::SELECT . " WHERE {$clause} ORDER BY {$order} LIMIT ? OFFSET ?",
             [...$bindings, $perPage, Paginator::offset($page, $perPage)],
         );
 

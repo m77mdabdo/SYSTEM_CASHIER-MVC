@@ -214,6 +214,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .table .num { text-align: end; }
 .table .actions { text-align: end; white-space: nowrap; }
 .table .actions form { display: inline; }
+.table .actions > * { vertical-align: middle; }
 .cell-title { font-weight: 600; }
 .cell-sub { font-size: 12px; color: var(--ink-500); }
 
@@ -388,6 +389,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tile.is-flash { animation: tile-flash .35s var(--ease); }
 @keyframes tile-flash { 50% { border-color: var(--saffron-500); background: var(--saffron-50); } }
 
+.pos__jump { display: none; }
 .pos__cart { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-inline-start: 1px solid var(--line); }
 .pos__cart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .pos__table { padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
@@ -432,7 +434,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
     .pos { grid-template-columns: 1fr; height: auto; }
     .pos__menu { overflow: visible; }
     .pos__grid { overflow: visible; }
-    .pos__cart { border-inline-start: 0; border-top: 1px solid var(--line); }
+    .pos__cart { border-inline-start: 0; border-top: 1px solid var(--line); scroll-margin-top: var(--topbar); }
+    .pos__jump { position: sticky; bottom: 12px; z-index: 15; margin: 0 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px; background: var(--ink-900); color: #fff; font-weight: 700; box-shadow: var(--shadow-lg); }
 }
 
 /* ==========================================================================

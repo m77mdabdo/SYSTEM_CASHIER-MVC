@@ -186,6 +186,8 @@
         }
 
         const count = state.lines.reduce((a, l) => a + l.qty, 0);
+        document.getElementById('pos-jump-count').textContent = count;
+        document.getElementById('pos-jump-total').textContent = `${money(total)} ${data.currency}`;
         els.payLabel.textContent = count === 0 ? t('pos.pay') : `${t('pos.pay')} · ${money(total)} ${data.currency}`;
         els.pay.disabled = !canPay();
     }

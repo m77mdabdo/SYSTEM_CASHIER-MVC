@@ -9,6 +9,7 @@
 | [05 · Scalability](05-scalability.md) | Load model for 1M users and the decisions it drives |
 | [06 · Security](06-security.md) | Threat model, headers, permission matrix, review checklist |
 | [07 · Roadmap](07-roadmap.md) | Phased task specs with acceptance criteria and tests |
+| [08 · Review](08-review.md) | Security checklist results and EXPLAIN-based performance review |
 
 ## Architecture decision records
 
