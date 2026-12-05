@@ -41,6 +41,12 @@ final class OrderService
     ) {
     }
 
+    /** The order a request with this idempotency key already placed, if any. */
+    public function alreadyPlaced(string $idempotencyKey): ?Order
+    {
+        return $this->orders->findByIdempotencyKey($idempotencyKey);
+    }
+
     /**
      * @param array{
      *     idempotency_key: string,
@@ -49,6 +55,7 @@ final class OrderService
      *     payment_method: string,
      *     paid_minor?: ?int,
      *     note?: ?string,
+     *     shift_id?: ?int,
      *     items: list<array{id: int, qty: int, note?: ?string}>
      * } $command
      * @return array{order: Order, created: bool}
@@ -108,6 +115,7 @@ final class OrderService
                 'note' => $command['note'] ?? null,
                 'idempotency_key' => $command['idempotency_key'],
                 'cashier_id' => $cashier->id,
+                'shift_id' => $command['shift_id'] ?? null,
                 'placed_at' => $now->format('Y-m-d H:i:s'),
             ], $lines);
 

@@ -15,8 +15,10 @@ use App\Modules\Catalog\Repositories\CategoryRepository;
 use App\Modules\Catalog\Repositories\MenuItemRepository;
 use App\Modules\Orders\Domain\Order;
 use App\Modules\Orders\Services\OrderService;
+use App\Modules\Shifts\Services\ShiftService;
 use App\Modules\Tables\Repositories\DiningTableRepository;
 use App\Modules\Tenancy\TenantContext;
+use App\Modules\Terminals\Services\TerminalService;
 
 final class PosController
 {
@@ -29,18 +31,23 @@ final class PosController
         private Auth $auth,
         private Validator $validator,
         private View $view,
+        private TerminalService $terminals,
+        private ShiftService $shifts,
     ) {
     }
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $restaurant = $this->tenant->restaurant();
+        $device = $this->terminals->current($request);
 
         return new Response($this->view->render('pos/index', [
             'categories' => $this->categories->active(),
             'items' => $this->menu->forPos(),
             'tables' => $this->tables->all(true),
             'restaurant' => $restaurant,
+            'device' => $device,
+            'shift' => $this->shifts->currentFor($device),
         ]));
     }
 
@@ -60,6 +67,13 @@ final class PosController
             'items.*.note' => 'nullable|string|max:120',
         ]);
         $input['paid_minor'] = isset($input['paid']) ? Money::parse((string) $input['paid']) : null;
+
+        // A retry after the shift closed must still get its order back, not an error.
+        $existing = $this->orders->alreadyPlaced($input['idempotency_key']);
+        if ($existing !== null) {
+            return new JsonResponse(self::present($existing), 200);
+        }
+        $input['shift_id'] = $this->shifts->forSale($this->terminals->current($request));
 
         $result = $this->orders->place($this->auth->userOrFail(), $input);
 
