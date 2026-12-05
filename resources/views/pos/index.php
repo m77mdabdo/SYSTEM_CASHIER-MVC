@@ -47,7 +47,9 @@ $this->share('jsStrings', $jsStrings);
         </div>
     </section>
 
-    <aside class="pos__cart" aria-label="<?= e(__('pos.current_order')) ?>">
+    <a class="pos__jump" href="#pos-cart-section" id="pos-jump"><span><?= e(__('pos.current_order')) ?> · <span id="pos-jump-count">0</span></span><span class="num" id="pos-jump-total">0.00</span></a>
+
+    <aside class="pos__cart" id="pos-cart-section" aria-label="<?= e(__('pos.current_order')) ?>">
         <div class="pos__cart-head">
             <div class="segmented" role="group" aria-label="<?= e(__('orders.type')) ?>">
                 <button type="button" data-type="takeaway" aria-pressed="true"><?= icon('package', 'icon--sm') ?><?= e(__('orders.type_takeaway')) ?></button>
