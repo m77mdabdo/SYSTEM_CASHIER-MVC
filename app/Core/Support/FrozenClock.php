@@ -22,6 +22,11 @@ final class FrozenClock implements Clock
         return $this->now;
     }
 
+    public function set(DateTimeImmutable $now): void
+    {
+        $this->now = $now->setTimezone(new DateTimeZone('UTC'));
+    }
+
     public function advance(string $modifier): void
     {
         $this->now = $this->now->modify($modifier);

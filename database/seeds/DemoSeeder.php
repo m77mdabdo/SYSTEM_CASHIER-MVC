@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Database\Seeds;
+
+use App\Core\Container;
+use App\Core\Database\Connection;
+use App\Core\Security\PasswordHasher;
+use App\Core\Support\Clock;
+use App\Core\Support\FrozenClock;
+use App\Core\Support\Str;
+use App\Modules\Auth\Services\Auth;
+use App\Modules\Orders\Services\OrderService;
+use App\Modules\Tenancy\Repositories\RestaurantRepository;
+use App\Modules\Tenancy\TenantContext;
+use App\Modules\Users\Repositories\UserRepository;
+use DateTimeImmutable;
+use DateTimeZone;
+
+/**
+ * Demo restaurant with staff, an Arabic menu, tables and two weeks of
+ * realistic order history placed through the real OrderService.
+ *
+ * Accounts (password Demo@12345): owner@ / manager@ / cashier@ / kitchen@demo.test
+ */
+final class DemoSeeder
+{
+    public const PASSWORD = 'Demo@12345';
+
+    private const MENU = [
+        'الأطباق الرئيسية' => [['كبسة دجاج', 3200], ['مندي لحم', 5800], ['مقلوبة', 3600], ['برياني دجاج', 3000], ['مشاوي مشكلة', 6500]],
+        'السندويتشات' => [['شاورما دجاج', 1150], ['شاورما لحم', 1400], ['فلافل', 700], ['برجر لحم', 2200], ['زنجر', 1800]],
+        'المقبلات' => [['حمص', 900], ['متبل', 900], ['سلطة فتوش', 1200], ['بطاطس مقلية', 800]],
+        'المشروبات' => [['عصير برتقال طازج', 900], ['ليمون بالنعناع', 1000], ['قهوة عربية', 600], ['شاي', 400], ['مياه', 200]],
+        'الحلويات' => [['كنافة', 1600], ['أم علي', 1400], ['بسبوسة', 900]],
+    ];
+
+    public function __construct(
+        private Container $container,
+        private Connection $db,
+        private RestaurantRepository $restaurants,
+        private UserRepository $users,
+        private PasswordHasher $hasher,
+        private TenantContext $tenant,
+    ) {
+    }
+
+    /** @param callable(string): void $out */
+    public function run(callable $out): void
+    {
+        if ($this->db->scalar("SELECT 1 FROM users WHERE email = 'owner@demo.test'") !== null) {
+            $out('Demo data already present (owner@demo.test exists). Use migrate:fresh --seed to rebuild.');
+
+            return;
+        }
+
+        $restaurantId = $this->restaurants->create(['name' => 'بيت الزعفران', 'slug' => 'saffron-house', 'locale' => 'ar']);
+        $this->restaurants->update($restaurantId, [
+            'vat_number' => '300000000000003',
+            'phone' => '+966 11 000 0000',
+            'address' => 'الرياض، حي العليا',
+            'receipt_footer' => 'شكرًا لزيارتكم — نسعد بخدمتكم دائمًا',
+        ]);
+        $restaurant = $this->restaurants->find($restaurantId) ?? throw new \LogicException();
+        $this->tenant->set($restaurant);
+
+        $hash = $this->hasher->hash(self::PASSWORD);
+        $staff = [];
+        foreach (['owner' => 'محمد عبده', 'manager' => 'سارة القحطاني', 'cashier' => 'أحمد علي', 'kitchen' => 'الشيف خالد'] as $role => $name) {
+            $staff[$role] = $this->users->create(['name' => $name, 'email' => "{$role}@demo.test", 'password_hash' => $hash, 'role' => $role, 'locale' => 'ar'], $restaurantId);
+        }
+        $this->users->create(['name' => 'نورة سعد', 'email' => 'cashier2@demo.test', 'password_hash' => $hash, 'role' => 'cashier', 'locale' => 'ar'], $restaurantId);
+
+        $itemIds = [];
+        $sort = 0;
+        foreach (self::MENU as $category => $items) {
+            $categoryId = $this->db->insert('INSERT INTO categories (restaurant_id, name, sort_order) VALUES (?, ?, ?)', [$restaurantId, $category, $sort++]);
+            foreach ($items as $i => [$name, $price]) {
+                $itemIds[] = $this->db->insert(
+                    'INSERT INTO menu_items (restaurant_id, category_id, sku, name, price_minor, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+                    [$restaurantId, $categoryId, sprintf('D%02d%02d', $sort, $i + 1), $name, $price, $i],
+                );
+            }
+        }
+
+        $tableIds = [];
+        for ($n = 1; $n <= 10; $n++) {
+            $tableIds[] = $this->db->insert('INSERT INTO dining_tables (restaurant_id, name, seats, sort_order) VALUES (?, ?, ?, ?)', [$restaurantId, 'T' . $n, $n <= 6 ? 4 : 6, $n]);
+        }
+        $out('Restaurant, staff, ' . count($itemIds) . ' menu items and ' . count($tableIds) . ' tables created.');
+
+        $count = $this->seedOrders($staff['cashier'], $itemIds, $tableIds);
+        $out("{$count} orders created over the last 14 days.");
+        $out('Sign in with owner@demo.test / ' . self::PASSWORD);
+    }
+
+    /**
+     * @param list<int> $itemIds
+     * @param list<int> $tableIds
+     */
+    private function seedOrders(int $cashierId, array $itemIds, array $tableIds): int
+    {
+        mt_srand(2026);
+        $cashier = $this->users->findForSession($cashierId) ?? throw new \LogicException();
+        $this->container->get(Auth::class)->setUser($cashier);
+
+        $realClock = $this->container->get(Clock::class);
+        $clock = new FrozenClock();
+        $this->container->instance(Clock::class, $clock);
+        $orders = $this->container->get(OrderService::class);
+
+        $riyadh = new DateTimeZone('Asia/Riyadh');
+        $today = new DateTimeImmutable('today', $riyadh);
+        $count = 0;
+
+        for ($daysAgo = 13; $daysAgo >= 0; $daysAgo--) {
+            $day = $today->modify("-{$daysAgo} days");
+            $perDay = $daysAgo === 0 ? 18 : mt_rand(35, 60) + ($day->format('N') >= 4 ? 15 : 0);
+            for ($i = 0; $i < $perDay; $i++) {
+                // Lunch and dinner peaks.
+                $hour = mt_rand(0, 9) < 5 ? mt_rand(12, 15) : mt_rand(18, 23);
+                $local = $day->setTime($hour, mt_rand(0, 59), mt_rand(0, 59));
+                if ($daysAgo === 0) {
+                    $local = (new DateTimeImmutable('now', $riyadh))->modify('-' . (($perDay - $i) * 4) . ' minutes');
+                }
+                $clock->set($local->setTimezone(new DateTimeZone('UTC')));
+
+                $lines = [];
+                foreach ((array) array_rand(array_flip($itemIds), mt_rand(1, 4)) as $itemId) {
+                    $lines[] = ['id' => (int) $itemId, 'qty' => mt_rand(1, 10) > 8 ? 2 : 1];
+                }
+                $dineIn = mt_rand(0, 1) === 1;
+                $card = mt_rand(0, 9) < 6;
+
+                $order = $orders->place($cashier, [
+                    'idempotency_key' => Str::uuid(),
+                    'type' => $dineIn ? 'dine_in' : 'takeaway',
+                    'dining_table_id' => $dineIn ? $tableIds[array_rand($tableIds)] : null,
+                    'payment_method' => $card ? 'card' : 'cash',
+                    'paid_minor' => null,
+                    'items' => $lines,
+                ])['order'];
+                $count++;
+
+                $this->progress($orders, $order->id, $daysAgo === 0 ? $perDay - $i : 99, $clock);
+            }
+        }
+
+        $this->container->instance(Clock::class, $realClock);
+
+        return $count;
+    }
+
+    /** Move older orders through the kitchen; keep the newest ones open for the kitchen display. */
+    private function progress(OrderService $orders, int $orderId, int $age, FrozenClock $clock): void
+    {
+        if ($age > 6 && mt_rand(0, 40) === 0) {
+            $manager = $this->db->scalar("SELECT id FROM users WHERE email = 'manager@demo.test'");
+            $user = $this->users->findForSession((int) $manager) ?? throw new \LogicException();
+            $this->container->get(Auth::class)->setUser($user);
+            $orders->cancel($orderId, $user, 'طلب العميل الإلغاء');
+
+            return;
+        }
+
+        $steps = match (true) {
+            $age <= 2 => 0,
+            $age <= 4 => 1,
+            $age <= 6 => 2,
+            default => 3,
+        };
+        for ($s = 0; $s < $steps; $s++) {
+            $clock->advance('+' . mt_rand(3, 9) . ' minutes');
+            $orders->advance($orderId);
+        }
+    }
+}

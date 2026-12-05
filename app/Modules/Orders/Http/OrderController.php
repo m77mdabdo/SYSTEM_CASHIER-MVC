@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Orders\Http;
+
+use App\Core\Config;
+use App\Core\Exceptions\NotFoundException;
+use App\Core\Http\JsonResponse;
+use App\Core\Http\RedirectResponse;
+use App\Core\Http\Request;
+use App\Core\Http\Response;
+use App\Core\I18n\Translator;
+use App\Core\Session\Session;
+use App\Core\Support\Paginator;
+use App\Core\Validation\Validator;
+use App\Core\View\View;
+use App\Modules\Auth\Services\Auth;
+use App\Modules\Orders\Domain\OrderStatus;
+use App\Modules\Orders\Repositories\OrderRepositoryInterface;
+use App\Modules\Orders\Services\OrderService;
+use App\Modules\Tenancy\TenantContext;
+
+final class OrderController
+{
+    public function __construct(
+        private OrderRepositoryInterface $orders,
+        private OrderService $service,
+        private TenantContext $tenant,
+        private Auth $auth,
+        private Validator $validator,
+        private View $view,
+        private Session $session,
+        private Translator $translator,
+        private Config $config,
+    ) {
+    }
+
+    public function index(Request $request): Response
+    {
+        $filters = $this->filters($request);
+
+        return new Response($this->view->render('orders/index', [
+            'page' => $this->orders->paginate($filters, Paginator::pageFrom($request->query('page'))),
+            'filters' => $filters,
+        ]));
+    }
+
+    public function show(int $id): Response
+    {
+        return new Response($this->view->render('orders/show', [
+            'order' => $this->orders->find($id) ?? throw new NotFoundException(),
+        ]));
+    }
+
+    /** Hand the order to the customer (ready → completed). */
+    public function complete(Request $request, int $id): Response
+    {
+        $order = $this->service->advance($id, OrderStatus::Ready);
+
+        if ($request->wantsJson()) {
+            return new JsonResponse(PosController::present($order));
+        }
+        $this->session->flash('flash.success', $this->translator->get('orders.completed_flash', ['number' => $order->displayNumber()]));
+
+        return $this->back($request);
+    }
+
+    public function cancel(Request $request, int $id): RedirectResponse
+    {
+        $input = $this->validator->validate($request->all(), ['reason' => 'required|string|between:3,255']);
+        $order = $this->service->cancel($id, $this->auth->userOrFail(), $input['reason']);
+        $this->session->flash('flash.success', $this->translator->get('orders.cancelled_flash', ['number' => $order->displayNumber()]));
+
+        return $this->back($request);
+    }
+
+    /** @return array{date: ?string, status: ?string, number: ?int} */
+    private function filters(Request $request): array
+    {
+        $today = (new \DateTimeImmutable('now', new \DateTimeZone($this->tenant->restaurant()->timezone)))->format('Y-m-d');
+        $date = (string) $request->query('date', $today);
+        $status = (string) $request->query('status', '');
+        $number = filter_var($request->query('number'), FILTER_VALIDATE_INT);
+
+        return [
+            'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 ? $date : null,
+            'status' => in_array($status, OrderStatus::values(), true) ? $status : null,
+            'number' => $number !== false && $number > 0 ? $number : null,
+        ];
+    }
+
+    private function back(Request $request): RedirectResponse
+    {
+        $base = rtrim((string) $this->config->get('app.url'), '/');
+        $referer = (string) $request->referer();
+
+        return new RedirectResponse(str_starts_with($referer, $base . '/') ? $referer : $base . '/orders', 303);
+    }
+}

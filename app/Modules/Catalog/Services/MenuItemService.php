@@ -86,7 +86,7 @@ final class MenuItemService
 
         $sku = strtoupper(trim((string) ($data['sku'] ?? '')));
         if ($sku === '') {
-            $sku = $current?->sku ?? $this->generateSku();
+            $sku = $current->sku ?? $this->generateSku();
         }
         if ($this->items->skuTaken($sku, $current?->id)) {
             throw ValidationException::withMessage('sku', $this->translator->get('catalog.sku_taken'), $data);
@@ -98,8 +98,8 @@ final class MenuItemService
             'name' => (string) $data['name'],
             'description' => isset($data['description']) && $data['description'] !== '' ? (string) $data['description'] : null,
             'price_minor' => (int) $data['price_minor'],
-            'is_available' => (bool) ($data['is_available'] ?? $current?->isAvailable ?? true),
-            'sort_order' => (int) ($data['sort_order'] ?? $current?->sortOrder ?? 0),
+            'is_available' => (bool) ($data['is_available'] ?? $current->isAvailable ?? true),
+            'sort_order' => (int) ($data['sort_order'] ?? $current->sortOrder ?? 0),
         ];
     }
 

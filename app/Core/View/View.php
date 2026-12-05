@@ -49,7 +49,8 @@ final class View
         // A template may extend a layout, which may itself extend another.
         while (($layout = $this->pullLayout()) !== null) {
             $this->content = $html;
-            $html = $this->evaluate($layout, $data);
+            // Re-merge so values a template shared (e.g. page-specific JS strings) reach its layout.
+            $html = $this->evaluate($layout, array_merge($this->shared, $data));
         }
 
         $this->sections = [];
