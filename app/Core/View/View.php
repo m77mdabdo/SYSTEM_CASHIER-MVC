@@ -47,9 +47,7 @@ final class View
         $html = $this->evaluate($template, $data);
 
         // A template may extend a layout, which may itself extend another.
-        while ($this->layout !== null) {
-            $layout = $this->layout;
-            $this->layout = null;
+        while (($layout = $this->pullLayout()) !== null) {
             $this->content = $html;
             $html = $this->evaluate($layout, $data);
         }
@@ -67,6 +65,14 @@ final class View
     public function partial(string $template, array $data = []): string
     {
         return $this->evaluate($template, array_merge($this->shared, $data));
+    }
+
+    private function pullLayout(): ?string
+    {
+        $layout = $this->layout;
+        $this->layout = null;
+
+        return $layout;
     }
 
     public function extend(string $layout): void
