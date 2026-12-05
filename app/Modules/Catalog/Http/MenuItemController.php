@@ -16,6 +16,7 @@ use App\Core\Support\Paginator;
 use App\Core\Validation\Validator;
 use App\Core\View\View;
 use App\Modules\Catalog\Repositories\CategoryRepository;
+use App\Modules\Catalog\Repositories\ModifierRepository;
 use App\Modules\Catalog\Repositories\MenuItemRepository;
 use App\Modules\Catalog\Services\MenuItemService;
 
@@ -28,6 +29,7 @@ final class MenuItemController
         private MenuItemService $service,
         private MenuItemRepository $items,
         private CategoryRepository $categories,
+        private ModifierRepository $modifiers,
         private Validator $validator,
         private View $view,
         private Session $session,
@@ -51,7 +53,12 @@ final class MenuItemController
 
     public function create(): Response
     {
-        return new Response($this->view->render('catalog/items/form', ['item' => null, 'categories' => $this->categories->all()]));
+        return new Response($this->view->render('catalog/items/form', [
+            'item' => null,
+            'categories' => $this->categories->all(),
+            'groups' => $this->modifiers->groups(),
+            'selectedGroups' => [],
+        ]));
     }
 
     public function store(Request $request): RedirectResponse
@@ -66,6 +73,8 @@ final class MenuItemController
         return new Response($this->view->render('catalog/items/form', [
             'item' => $this->service->find($id),
             'categories' => $this->categories->all(),
+            'groups' => $this->modifiers->groups(),
+            'selectedGroups' => $this->modifiers->groupIdsForItems([$id])[$id] ?? [],
         ]));
     }
 
@@ -106,8 +115,11 @@ final class MenuItemController
             'price' => ['required', 'money', static fn ($v): ?string => Money::parse((string) $v) <= self::MAX_PRICE_MINOR ? null : 'catalog.price_range'],
             'is_available' => 'boolean',
             'sort_order' => 'nullable|integer|between:0,9999',
+            'modifier_groups' => 'nullable|array|max:20',
+            'modifier_groups.*' => 'integer',
         ]);
         $data['price_minor'] = Money::parse((string) $data['price']);
+        $data['modifier_groups'] = array_values(array_unique(array_map('intval', (array) ($data['modifier_groups'] ?? []))));
         unset($data['price']);
 
         return $data;

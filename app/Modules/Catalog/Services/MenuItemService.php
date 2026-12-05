@@ -12,6 +12,7 @@ use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Catalog\Domain\MenuItem;
 use App\Modules\Catalog\Repositories\CategoryRepository;
 use App\Modules\Catalog\Repositories\MenuItemRepository;
+use App\Modules\Catalog\Repositories\ModifierRepository;
 
 final class MenuItemService
 {
@@ -21,29 +22,40 @@ final class MenuItemService
         private AuditLogger $audit,
         private Translator $translator,
         private Connection $db,
+        private ModifierRepository $modifiers,
     ) {
     }
 
     /**
-     * @param array{category_id: int, sku?: ?string, name: string, description?: ?string, price_minor: int, is_available?: bool, sort_order?: ?int} $data
+     * @param array{category_id: int, sku?: ?string, name: string, description?: ?string, price_minor: int, is_available?: bool, sort_order?: ?int, modifier_groups?: list<int>} $data
      */
     public function create(array $data): int
     {
+        $groups = $data['modifier_groups'] ?? [];
         $data = $this->prepare($data, null);
 
-        return $this->items->create($data);
+        return $this->db->transaction(function () use ($data, $groups): int {
+            $id = $this->items->create($data);
+            $this->modifiers->syncItemGroups($id, $groups);
+
+            return $id;
+        });
     }
 
     /**
-     * @param array{category_id: int, sku?: ?string, name: string, description?: ?string, price_minor: int, is_available?: bool, sort_order?: ?int} $data
+     * @param array{category_id: int, sku?: ?string, name: string, description?: ?string, price_minor: int, is_available?: bool, sort_order?: ?int, modifier_groups?: list<int>} $data
      */
     public function update(int $id, array $data): void
     {
         $current = $this->find($id);
+        $groups = $data['modifier_groups'] ?? null;
         $data = $this->prepare($data, $current);
 
-        $this->db->transaction(function () use ($id, $data, $current): void {
+        $this->db->transaction(function () use ($id, $data, $current, $groups): void {
             $this->items->update($id, $data);
+            if ($groups !== null) {
+                $this->modifiers->syncItemGroups($id, $groups);
+            }
             if ($current->priceMinor !== $data['price_minor']) {
                 $this->audit->log('menu_item.price_changed', 'menu_item', $id, [
                     'name' => $current->name,

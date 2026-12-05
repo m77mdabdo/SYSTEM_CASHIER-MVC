@@ -10,10 +10,15 @@ use App\Core\I18n\Translator;
 use App\Core\Validation\ValidationException;
 use App\Modules\Catalog\Domain\Category;
 use App\Modules\Catalog\Repositories\CategoryRepository;
+use App\Modules\Catalog\Repositories\StationRepository;
 
 final class CategoryService
 {
-    public function __construct(private CategoryRepository $categories, private Translator $translator)
+    public function __construct(
+        private CategoryRepository $categories,
+        private StationRepository $stations,
+        private Translator $translator,
+    )
     {
     }
 
@@ -29,7 +34,7 @@ final class CategoryService
         ]);
     }
 
-    /** @param array{name: string, sort_order?: ?int, is_active?: bool} $data */
+    /** @param array{name: string, sort_order?: ?int, is_active?: bool, station_id?: ?int} $data */
     public function update(int $id, array $data): void
     {
         $category = $this->find($id);
@@ -39,6 +44,7 @@ final class CategoryService
             'name' => $data['name'],
             'sort_order' => $data['sort_order'] ?? $category->sortOrder,
             'is_active' => $data['is_active'] ?? $category->isActive,
+            'station_id' => $this->stationId($data['station_id'] ?? null),
         ]);
     }
 
@@ -54,6 +60,15 @@ final class CategoryService
     public function find(int $id): Category
     {
         return $this->categories->find($id) ?? throw new NotFoundException();
+    }
+
+    private function stationId(?int $id): ?int
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        return ($this->stations->find($id) ?? throw ValidationException::withMessage('station_id', $this->translator->get('catalog.station_unknown')))->id;
     }
 
     private function ensureUniqueName(string $name, ?int $exceptId): void
