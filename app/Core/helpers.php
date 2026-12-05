@@ -237,3 +237,48 @@ if (! function_exists('json_script')) {
         return '<script type="application/json" id="' . e($id) . '">' . $json . '</script>';
     }
 }
+
+if (! function_exists('brand_css_url')) {
+    function brand_css_url(): ?string
+    {
+        if (! tenant()->hasRestaurant()) {
+            return null;
+        }
+        $r = tenant()->restaurant();
+
+        return url('/brand/' . $r->id . '.css', ['v' => $r->brandVersion]);
+    }
+}
+
+if (! function_exists('brand_logo_url')) {
+    function brand_logo_url(?\App\Modules\Tenancy\Domain\Restaurant $restaurant = null): ?string
+    {
+        $restaurant ??= tenant()->hasRestaurant() ? tenant()->restaurant() : null;
+
+        return $restaurant?->logoPath ? url('/brand/' . $restaurant->id . '/logo', ['v' => $restaurant->brandVersion]) : null;
+    }
+}
+
+if (! function_exists('theme')) {
+    /** "system" | "light" | "dark" for <html data-theme>. */
+    function theme(): string
+    {
+        return auth()->theme ?? 'system';
+    }
+}
+
+if (! function_exists('local_date_long')) {
+    /** "Sunday, 6 December 2026" / "الأحد، ٦ ديسمبر ٢٠٢٦" style date in the restaurant's zone and current language. */
+    function local_date_long(?string $utc = null): string
+    {
+        $zone = tenant()->hasRestaurant() ? tenant()->restaurant()->timezone : 'Asia/Riyadh';
+        $date = (new DateTimeImmutable($utc ?? 'now', new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($zone));
+        if (! class_exists(IntlDateFormatter::class)) {
+            return $date->format('Y-m-d');
+        }
+        $locale = app(\App\Core\I18n\Translator::class)->locale() === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-GB';
+        $formatter = new IntlDateFormatter($locale, IntlDateFormatter::FULL, IntlDateFormatter::NONE, $zone);
+
+        return (string) $formatter->format($date);
+    }
+}

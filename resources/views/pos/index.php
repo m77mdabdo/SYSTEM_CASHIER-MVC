@@ -19,6 +19,8 @@ foreach (['add_items', 'empty_cart', 'pay', 'paying', 'change_due', 'order_place
 }
 $this->share('jsStrings', $jsStrings);
 ?>
+<?php $this->section('styles') ?><link rel="stylesheet" href="<?= e(asset('css/pos.css')) ?>"><?php $this->end() ?>
+<?php $this->section('full_page') ?>1<?php $this->end() ?>
 <?php $this->section('title') ?><?= e(__('nav.pos')) ?><?php $this->end() ?>
 <?php $this->section('content_class') ?>content--pos<?php $this->end() ?>
 <?php $this->section('scripts') ?><script src="<?= e(asset('js/pos.js')) ?>" defer></script><?php $this->end() ?>

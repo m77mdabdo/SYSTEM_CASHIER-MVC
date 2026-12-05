@@ -3,7 +3,7 @@
 <?= $this->partial('partials/page_head', ['title' => __('audit.title'), 'subtitle' => __('audit.subtitle')]) ?>
 <div class="card">
     <?php if ($page->items === []): ?>
-        <div class="empty"><?= icon('shield-check') ?><h3><?= e(__('audit.empty')) ?></h3></div>
+        <div class="empty"><h3><?= e(__('audit.empty')) ?></h3></div>
     <?php else: ?>
         <div class="table-wrap">
             <table class="table">
@@ -23,7 +23,7 @@
                         <td><?= e(__('audit.action_' . str_replace('.', '_', $row['action']))) ?> <span class="cell-sub">#<?= e($row['subject_id']) ?></span></td>
                         <td class="small">
                             <?php foreach ($meta as $key => $value): ?>
-                                <span class="badge badge--plain badge--muted"><?= e($key) ?>: <?= e(is_scalar($value) ? $value : json_encode($value)) ?></span>
+                                <span class="badge"><?= e($key) ?>: <?= e(is_scalar($value) ? $value : json_encode($value)) ?></span>
                             <?php endforeach ?>
                         </td>
                         <td class="num muted small"><?= e($row['ip'] ?? '') ?></td>

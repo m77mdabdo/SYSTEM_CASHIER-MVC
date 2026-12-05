@@ -3,7 +3,7 @@
 <?= $this->partial('partials/page_head', [
     'title' => __('catalog.items_title'),
     'subtitle' => __('catalog.items_subtitle'),
-    'actions' => '<a class="btn btn--primary" href="' . e(url('/catalog/items/create')) . '">' . icon('plus') . e(__('catalog.add_item')) . '</a>',
+    'actions' => '<a class="btn btn--primary" href="' . e(url('/catalog/items/create')) . '">' . e(__('catalog.add_item')) . '</a>',
 ]) ?>
 <div class="card">
     <form class="card__head filters" method="get" action="<?= e(url('/catalog/items')) ?>" role="search">
@@ -20,11 +20,10 @@
                 <?php endforeach ?>
             </select>
         </div>
-        <button class="btn" type="submit"><?= icon('search', 'icon--sm') ?><?= e(__('common.search')) ?></button>
+        <button class="btn" type="submit"><?= e(__('common.search')) ?></button>
     </form>
     <?php if ($page->items === []): ?>
         <div class="empty">
-            <?= icon('utensils') ?>
             <h3><?= e(__($search !== '' || $categoryId ? 'catalog.no_results' : 'catalog.no_items')) ?></h3>
             <?php if ($search === '' && ! $categoryId): ?><p><?= e(__('catalog.no_items_hint')) ?></p><?php endif ?>
         </div>
@@ -50,13 +49,13 @@
                         <td>
                             <form method="post" action="<?= e(url('/catalog/items/' . $item->id . '/toggle')) ?>">
                                 <?= csrf_field() ?>
-                                <button class="badge badge--plain <?= $item->isAvailable ? 'badge--success' : 'badge--danger' ?> js-toggle" type="submit" title="<?= e(__('catalog.toggle_hint')) ?>">
+                                <button class="badge <?= $item->isAvailable ? 'badge--ok' : 'badge--danger' ?> js-toggle" type="submit" title="<?= e(__('catalog.toggle_hint')) ?>">
                                     <?= e(__($item->isAvailable ? 'catalog.available' : 'catalog.sold_out')) ?>
                                 </button>
                             </form>
                         </td>
                         <td class="actions">
-                            <a class="btn btn--sm" href="<?= e(url('/catalog/items/' . $item->id . '/edit')) ?>"><?= icon('pencil', 'icon--sm') ?><?= e(__('common.edit')) ?></a>
+                            <a class="btn btn--sm" href="<?= e(url('/catalog/items/' . $item->id . '/edit')) ?>"><?= e(__('common.edit')) ?></a>
                             <form method="post" action="<?= e(url('/catalog/items/' . $item->id . '/delete')) ?>" data-confirm="<?= e(__('catalog.delete_item_confirm', ['name' => $item->name])) ?>" data-confirm-label="<?= e(__('common.delete')) ?>">
                                 <?= csrf_field() ?>
                                 <button class="btn btn--sm btn--danger btn--icon" type="submit" aria-label="<?= e(__('common.delete')) ?>"><?= icon('trash-2', 'icon--sm') ?></button>

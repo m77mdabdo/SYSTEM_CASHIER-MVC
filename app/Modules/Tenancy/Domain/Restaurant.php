@@ -21,6 +21,9 @@ final class Restaurant
         public readonly ?string $receiptFooter,
         public readonly int $kitchenVersion,
         public readonly bool $isActive,
+        public readonly ?string $accentColor = null,
+        public readonly ?string $logoPath = null,
+        public readonly int $brandVersion = 1,
     ) {
     }
 
@@ -42,7 +45,15 @@ final class Restaurant
             $row['receipt_footer'] !== null ? (string) $row['receipt_footer'] : null,
             (int) $row['kitchen_version'],
             (bool) $row['is_active'],
+            isset($row['accent_color']) ? (string) $row['accent_color'] : null,
+            isset($row['logo_path']) ? (string) $row['logo_path'] : null,
+            (int) ($row['brand_version'] ?? 1),
         );
+    }
+
+    public function initials(): string
+    {
+        return mb_strtoupper(mb_substr(trim($this->name), 0, 1));
     }
 
     /** "15.00" for 1500 basis points. */

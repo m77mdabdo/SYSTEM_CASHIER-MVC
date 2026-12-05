@@ -32,7 +32,9 @@ final class DashboardController
         $yesterday = $today->previous();
 
         $todaySummary = $this->reports->summary($today->from, $today->to);
-        $yesterdaySummary = $this->reports->summary($yesterday->from, $yesterday->to);
+        // Compare with yesterday up to the same time of day, not with the whole of yesterday.
+        $sameTimeYesterday = $this->clock->now()->modify('-1 day')->format('Y-m-d H:i:s');
+        $yesterdaySummary = $this->reports->summary($yesterday->from, $yesterday->to, $sameTimeYesterday);
         $byDay = $this->reports->byDay($week->from, $week->to);
         $days = [];
         foreach ($week->days() as $day) {

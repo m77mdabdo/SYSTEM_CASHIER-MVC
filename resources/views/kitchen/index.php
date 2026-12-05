@@ -6,6 +6,8 @@ foreach (['start', 'ready', 'served', 'new', 'preparing', 'ready_col', 'empty', 
 }
 $this->share('jsStrings', $strings);
 ?>
+<?php $this->section('styles') ?><link rel="stylesheet" href="<?= e(asset('css/kds.css')) ?>"><?php $this->end() ?>
+<?php $this->section('full_page') ?>1<?php $this->end() ?>
 <?php $this->section('title') ?><?= e(__('nav.kitchen')) ?><?php $this->end() ?>
 <?php $this->section('body_class') ?>kds-mode<?php $this->end() ?>
 <?php $this->section('content_class') ?>content--kds<?php $this->end() ?>

@@ -1,18 +1,13 @@
 <?php
 
 return [
-    'pitch_title' => 'Run every counter from one screen.',
-    'pitch_body' => 'Take orders in seconds, send them straight to the kitchen and see your sales live — for one restaurant or fifty.',
-    'point_pos' => 'Fast, touch-friendly point of sale',
-    'point_kitchen' => 'Live kitchen display, no paper tickets',
-    'point_reports' => 'Daily sales, VAT and best sellers',
     'login_title' => 'Sign in',
-    'login_subtitle' => 'Welcome back. Sign in to start your shift.',
+    'login_subtitle' => 'Use the email and password your restaurant gave you',
     'login_button' => 'Sign in',
     'no_account' => 'New restaurant?',
     'register_link' => 'Create an account',
     'register_title' => 'Create your restaurant',
-    'register_subtitle' => 'Set up your restaurant and owner account. You can add staff and menu items right after.',
+    'register_subtitle' => 'Creates your restaurant and the owner account. Staff and menu come next',
     'register_button' => 'Create restaurant',
     'have_account' => 'Already have an account?',
     'login_link' => 'Sign in',

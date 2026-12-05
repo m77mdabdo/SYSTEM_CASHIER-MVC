@@ -9,7 +9,7 @@ foreach ($categories as $category) {
 <?php $this->section('title') ?><?= e(__($editing ? 'catalog.edit_item' : 'catalog.add_item')) ?><?php $this->end() ?>
 <?= $this->partial('partials/page_head', ['title' => __($editing ? 'catalog.edit_item' : 'catalog.add_item'), 'subtitle' => $editing ? $item->name : __('catalog.add_item_subtitle')]) ?>
 <?php if ($categories === []): ?>
-    <div class="alert alert--info"><?= icon('info') ?><span><?= e(__('catalog.need_category')) ?> <a class="cell-title" href="<?= e(url('/catalog/categories')) ?>"><?= e(__('catalog.add_category')) ?></a></span></div>
+    <div class="alert alert--info"><span><?= e(__('catalog.need_category')) ?> <a class="cell-title" href="<?= e(url('/catalog/categories')) ?>"><?= e(__('catalog.add_category')) ?></a></span></div>
 <?php else: ?>
 <form class="card" method="post" action="<?= e(url($editing ? '/catalog/items/' . $item->id : '/catalog/items')) ?>" novalidate>
     <?= csrf_field() ?>

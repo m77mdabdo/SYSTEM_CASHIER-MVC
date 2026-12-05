@@ -10,7 +10,7 @@ use App\Modules\Users\Domain\User;
 
 final class UserRepository
 {
-    private const COLUMNS = 'id, restaurant_id, name, email, role, locale, is_active, last_login_at';
+    private const COLUMNS = 'id, restaurant_id, name, email, role, locale, theme, is_active, last_login_at';
 
     public function __construct(private Connection $db, private TenantContext $tenant)
     {
@@ -104,6 +104,27 @@ final class UserRepository
         }
 
         $this->db->execute($sql . ' WHERE id = ? AND restaurant_id = ?', [...$bindings, $id, $this->tenant->id()]);
+    }
+
+    /** The signed-in user's own preferences (tenant-scoped like every write). */
+    public function updateProfile(int $id, string $name, ?string $locale, string $theme): void
+    {
+        $this->db->execute(
+            'UPDATE users SET name = ?, locale = ?, theme = ? WHERE id = ? AND restaurant_id = ?',
+            [$name, $locale, $theme, $id, $this->tenant->id()],
+        );
+    }
+
+    public function passwordHash(int $id): ?string
+    {
+        $hash = $this->db->scalar('SELECT password_hash FROM users WHERE id = ? AND restaurant_id = ?', [$id, $this->tenant->id()]);
+
+        return is_string($hash) ? $hash : null;
+    }
+
+    public function setPassword(int $id, string $hash): void
+    {
+        $this->db->execute('UPDATE users SET password_hash = ? WHERE id = ? AND restaurant_id = ?', [$hash, $id, $this->tenant->id()]);
     }
 
     public function countActiveOwners(): int

@@ -11,7 +11,7 @@ final class RestaurantRepository
 {
     private const UPDATABLE = [
         'name', 'vat_number', 'phone', 'address', 'currency', 'tax_rate_bps',
-        'prices_include_tax', 'timezone', 'locale', 'receipt_footer',
+        'prices_include_tax', 'timezone', 'locale', 'receipt_footer', 'accent_color', 'logo_path',
     ];
 
     public function __construct(private Connection $db)
@@ -49,6 +49,12 @@ final class RestaurantRepository
 
         $sets = implode(', ', array_map(static fn (string $column): string => "{$column} = ?", array_keys($data)));
         $this->db->execute("UPDATE restaurants SET {$sets} WHERE id = ?", [...array_values($data), $id]);
+    }
+
+    /** Invalidate cached brand stylesheets and logos (their URLs carry this version). */
+    public function bumpBrandVersion(int $id): void
+    {
+        $this->db->execute('UPDATE restaurants SET brand_version = brand_version + 1 WHERE id = ?', [$id]);
     }
 
     /** Signal kitchen screens that something changed (see ADR-0004). */

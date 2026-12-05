@@ -18,9 +18,18 @@ final class SalesReportRepository
     {
     }
 
-    /** @return array{orders: int, gross: int, tax: int, net: int, cancelled: int, cancelled_amount: int, cash: int, card: int} */
-    public function summary(string $from, string $to): array
+    /**
+     * @param string|null $placedUntilUtc only orders placed up to this moment (fair "same time yesterday" comparisons)
+     * @return array{orders: int, gross: int, tax: int, net: int, cancelled: int, cancelled_amount: int, cash: int, card: int}
+     */
+    public function summary(string $from, string $to, ?string $placedUntilUtc = null): array
     {
+        $until = $placedUntilUtc !== null ? ' AND placed_at <= ?' : '';
+        $bindings = [$this->tenant->id(), $from, $to];
+        if ($placedUntilUtc !== null) {
+            $bindings[] = $placedUntilUtc;
+        }
+
         $row = $this->db->select(
             "SELECT
                 SUM(status <> 'cancelled') AS orders,
@@ -32,8 +41,8 @@ final class SalesReportRepository
                 COALESCE(SUM(IF(status <> 'cancelled' AND payment_method = 'cash', total_minor, 0)), 0) AS cash,
                 COALESCE(SUM(IF(status <> 'cancelled' AND payment_method = 'card', total_minor, 0)), 0) AS card
              FROM orders
-             WHERE restaurant_id = ? AND business_date BETWEEN ? AND ?",
-            [$this->tenant->id(), $from, $to],
+             WHERE restaurant_id = ? AND business_date BETWEEN ? AND ?{$until}",
+            $bindings,
             true,
         )[0] ?? [];
 

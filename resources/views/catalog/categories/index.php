@@ -4,7 +4,7 @@
 <div class="grid-3">
     <div class="card">
         <?php if ($categories === []): ?>
-            <div class="empty"><?= icon('layers') ?><h3><?= e(__('catalog.no_categories')) ?></h3></div>
+            <div class="empty"><h3><?= e(__('catalog.no_categories')) ?></h3></div>
         <?php else: ?>
         <div class="table-wrap">
             <table class="table">
@@ -21,9 +21,9 @@
                         <td class="cell-title"><a href="<?= e(url('/catalog/items', ['category' => $category->id])) ?>"><?= e($category->name) ?></a></td>
                         <td class="num"><?= e($category->itemsCount) ?></td>
                         <td class="num muted"><?= e($category->sortOrder) ?></td>
-                        <td><span class="badge <?= $category->isActive ? 'badge--success' : 'badge--muted' ?>"><?= e(__($category->isActive ? 'catalog.visible' : 'catalog.hidden')) ?></span></td>
+                        <td><span class="badge <?= $category->isActive ? 'badge--ok' : '' ?>"><?= e(__($category->isActive ? 'catalog.visible' : 'catalog.hidden')) ?></span></td>
                         <td class="actions">
-                            <a class="btn btn--sm" href="<?= e(url('/catalog/categories/' . $category->id . '/edit')) ?>"><?= icon('pencil', 'icon--sm') ?><?= e(__('common.edit')) ?></a>
+                            <a class="btn btn--sm" href="<?= e(url('/catalog/categories/' . $category->id . '/edit')) ?>"><?= e(__('common.edit')) ?></a>
                             <?php if ($category->itemsCount === 0): ?>
                                 <form method="post" action="<?= e(url('/catalog/categories/' . $category->id . '/delete')) ?>" data-confirm="<?= e(__('common.delete_confirm')) ?>" data-confirm-label="<?= e(__('common.delete')) ?>">
                                     <?= csrf_field() ?>
@@ -44,7 +44,7 @@
         <div class="card__body form">
             <?= $this->partial('partials/field', ['name' => 'name', 'label' => __('attributes.name'), 'attrs' => 'required maxlength="80"']) ?>
             <?= $this->partial('partials/field', ['name' => 'sort_order', 'label' => __('attributes.sort_order'), 'type' => 'number', 'attrs' => 'min="0" max="9999"', 'hint' => __('catalog.sort_hint')]) ?>
-            <button class="btn btn--primary btn--block" type="submit"><?= icon('plus') ?><?= e(__('common.add')) ?></button>
+            <button class="btn btn--primary btn--block" type="submit"><?= e(__('common.add')) ?></button>
         </div>
     </form>
 </div>
