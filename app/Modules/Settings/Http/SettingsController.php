@@ -69,6 +69,7 @@ final class SettingsController
             'tax_rate' => 'required|numeric|between:0,100|regex:/^\d{1,3}(\.\d{1,2})?$/',
             'prices_include_tax' => 'boolean',
             'timezone' => 'required|in:' . implode(',', (array) $this->config->get('app.timezones')),
+            'day_cutoff_hour' => 'required|integer|between:0,8',
             'locale' => 'required|in:ar,en',
             'receipt_footer' => 'nullable|string|max:255',
         ]);
@@ -82,6 +83,7 @@ final class SettingsController
             'tax_rate_bps' => (int) round((float) $input['tax_rate'] * 100),
             'prices_include_tax' => (bool) ($input['prices_include_tax'] ?? false),
             'timezone' => $input['timezone'],
+            'day_cutoff_hour' => (int) $input['day_cutoff_hour'],
             'locale' => $input['locale'],
             'receipt_footer' => $input['receipt_footer'] ?? null,
         ]);

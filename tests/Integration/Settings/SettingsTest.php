@@ -15,7 +15,7 @@ final class SettingsTest extends DatabaseTestCase
         return $overrides + [
             'name' => 'Saffron House', 'vat_number' => '310122393500003', 'phone' => '+966 11 222 3333',
             'address' => 'Olaya, Riyadh', 'currency' => 'SAR', 'tax_rate' => '15', 'prices_include_tax' => '1',
-            'timezone' => 'Asia/Riyadh', 'locale' => 'ar', 'receipt_footer' => 'Thanks!',
+            'timezone' => 'Asia/Riyadh', 'day_cutoff_hour' => '4', 'locale' => 'ar', 'receipt_footer' => 'Thanks!',
         ];
     }
 
@@ -25,10 +25,10 @@ final class SettingsTest extends DatabaseTestCase
         $this->actingAs($this->factory->user($restaurant, 'owner'));
 
         $this->assertSame(200, $this->get('/settings')->status());
-        $this->assertRedirectsTo('/settings', $this->post('/settings', $this->form(['tax_rate' => '5.5', 'prices_include_tax' => '0'])));
+        $this->assertRedirectsTo('/settings', $this->post('/settings', $this->form(['tax_rate' => '5.5', 'prices_include_tax' => '0', 'day_cutoff_hour' => '6'])));
 
-        $row = $this->db->selectOne('SELECT vat_number, tax_rate_bps, prices_include_tax, receipt_footer FROM restaurants WHERE id = ?', [$restaurant->id]);
-        $this->assertSame(['vat_number' => '310122393500003', 'tax_rate_bps' => 550, 'prices_include_tax' => 0, 'receipt_footer' => 'Thanks!'], $row);
+        $row = $this->db->selectOne('SELECT vat_number, tax_rate_bps, prices_include_tax, day_cutoff_hour, receipt_footer FROM restaurants WHERE id = ?', [$restaurant->id]);
+        $this->assertSame(['vat_number' => '310122393500003', 'tax_rate_bps' => 550, 'prices_include_tax' => 0, 'day_cutoff_hour' => 6, 'receipt_footer' => 'Thanks!'], $row);
         $meta = json_decode((string) $this->db->scalar("SELECT meta FROM audit_logs WHERE action = 'settings.updated'"), true);
         $this->assertSame(550, $meta['tax_rate_bps']);
     }
@@ -41,6 +41,7 @@ final class SettingsTest extends DatabaseTestCase
         yield 'tax above 100' => [['tax_rate' => '101'], 'tax_rate'];
         yield 'tax 3 decimals' => [['tax_rate' => '15.125'], 'tax_rate'];
         yield 'unknown timezone' => [['timezone' => 'Mars/Base'], 'timezone'];
+        yield 'cut-off too late' => [['day_cutoff_hour' => '12'], 'day_cutoff_hour'];
         yield 'unknown currency' => [['currency' => 'BTC'], 'currency'];
     }
 
