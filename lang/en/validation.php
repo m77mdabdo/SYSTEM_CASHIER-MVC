@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'required' => 'The :attribute field is required.',
+    'string' => 'The :attribute must be text.',
+    'integer' => 'The :attribute must be a whole number.',
+    'numeric' => 'The :attribute must be a number.',
+    'boolean' => 'The :attribute must be yes or no.',
+    'array' => 'The :attribute must be a list.',
+    'email' => 'The :attribute must be a valid email address.',
+    'min.string' => 'The :attribute must be at least :value characters.',
+    'min.numeric' => 'The :attribute must be at least :value.',
+    'min.array' => 'The :attribute must have at least :value items.',
+    'max.string' => 'The :attribute may not be longer than :value characters.',
+    'max.numeric' => 'The :attribute may not be greater than :value.',
+    'max.array' => 'The :attribute may not have more than :value items.',
+    'between.string' => 'The :attribute must be between :min and :max characters.',
+    'between.numeric' => 'The :attribute must be between :min and :max.',
+    'between.array' => 'The :attribute must have between :min and :max items.',
+    'in' => 'The selected :attribute is invalid.',
+    'regex' => 'The :attribute format is invalid.',
+    'money' => 'The :attribute must be an amount like 12.50.',
+    'uuid' => 'The :attribute must be a valid identifier.',
+    'date' => 'The :attribute must be a date (YYYY-MM-DD).',
+    'digits' => 'The :attribute must be :value digits.',
+    'confirmed' => 'The :attribute confirmation does not match.',
+];
