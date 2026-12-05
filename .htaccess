@@ -1,0 +1,7 @@
+# Used when the project folder itself is the web root's child (e.g. XAMPP htdocs/pos).
+# Only public/ is reachable; .env, app/, vendor/ and storage/ are never served.
+<IfModule mod_rewrite.c>
+    Options -Indexes
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
