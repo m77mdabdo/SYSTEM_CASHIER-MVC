@@ -17,6 +17,8 @@ return [
     'settings' => 'Settings',
     'audit' => 'Audit log',
     'shifts' => 'Shifts',
+    'modifiers' => 'Modifiers',
+    'stations' => 'Stations',
     'devices' => 'Devices',
     'lock' => 'Switch user',
     'logout' => 'Log out',

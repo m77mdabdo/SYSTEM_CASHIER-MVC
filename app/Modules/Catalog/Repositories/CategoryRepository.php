@@ -64,12 +64,12 @@ final class CategoryRepository
         );
     }
 
-    /** @param array{name: string, sort_order: int, is_active: bool} $data */
+    /** @param array{name: string, sort_order: int, is_active: bool, station_id: ?int} $data */
     public function update(int $id, array $data): void
     {
         $this->db->execute(
-            'UPDATE categories SET name = ?, sort_order = ?, is_active = ? WHERE id = ? AND restaurant_id = ?',
-            [$data['name'], $data['sort_order'], $data['is_active'], $id, $this->tenant->id()],
+            'UPDATE categories SET name = ?, sort_order = ?, is_active = ?, station_id = ? WHERE id = ? AND restaurant_id = ?',
+            [$data['name'], $data['sort_order'], $data['is_active'], $data['station_id'], $id, $this->tenant->id()],
         );
     }
 

@@ -11,7 +11,7 @@ use App\Modules\Tenancy\TenantContext;
 
 final class MenuItemRepository
 {
-    private const SELECT = 'SELECT m.*, c.name AS category_name FROM menu_items m JOIN categories c ON c.id = m.category_id';
+    private const SELECT = 'SELECT m.*, c.name AS category_name, c.station_id FROM menu_items m JOIN categories c ON c.id = m.category_id';
 
     public function __construct(private Connection $db, private TenantContext $tenant)
     {

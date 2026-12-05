@@ -13,6 +13,7 @@ use App\Core\View\View;
 use App\Modules\Auth\Services\Auth;
 use App\Modules\Catalog\Repositories\CategoryRepository;
 use App\Modules\Catalog\Repositories\MenuItemRepository;
+use App\Modules\Catalog\Repositories\ModifierRepository;
 use App\Modules\Orders\Domain\Order;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Shifts\Services\ShiftService;
@@ -33,6 +34,7 @@ final class PosController
         private View $view,
         private TerminalService $terminals,
         private ShiftService $shifts,
+        private ModifierRepository $modifiers,
     ) {
     }
 
@@ -40,10 +42,13 @@ final class PosController
     {
         $restaurant = $this->tenant->restaurant();
         $device = $this->terminals->current($request);
+        $items = $this->menu->forPos();
 
         return new Response($this->view->render('pos/index', [
             'categories' => $this->categories->active(),
-            'items' => $this->menu->forPos(),
+            'items' => $items,
+            'itemGroups' => $this->modifiers->groupIdsForItems(array_map(static fn ($i): int => $i->id, $items)),
+            'modifierGroups' => $this->modifiers->groups(),
             'tables' => $this->tables->all(true),
             'restaurant' => $restaurant,
             'device' => $device,
@@ -65,6 +70,8 @@ final class PosController
             'items.*.id' => 'required|integer|min:1',
             'items.*.qty' => 'required|integer|between:1,999',
             'items.*.note' => 'nullable|string|max:120',
+            'items.*.modifiers' => 'nullable|array|max:30',
+            'items.*.modifiers.*' => 'integer|min:1',
         ]);
         $input['paid_minor'] = isset($input['paid']) ? Money::parse((string) $input['paid']) : null;
 

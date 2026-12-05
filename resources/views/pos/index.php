@@ -3,7 +3,11 @@ $this->extend('layouts/app');
 $currency = __('currency.' . $restaurant->currency);
 $data = [
     'categories' => array_map(static fn ($c) => ['id' => $c->id, 'name' => $c->name], $categories),
-    'items' => array_map(static fn ($i) => ['id' => $i->id, 'category_id' => $i->categoryId, 'name' => $i->name, 'sku' => $i->sku, 'price' => $i->priceMinor], $items),
+    'items' => array_map(static fn ($i) => ['id' => $i->id, 'category_id' => $i->categoryId, 'name' => $i->name, 'sku' => $i->sku, 'price' => $i->priceMinor, 'groups' => $itemGroups[$i->id] ?? []], $items),
+    'modifier_groups' => array_map(static fn ($g) => [
+        'id' => $g->id, 'name' => $g->name, 'min' => $g->minSelect, 'max' => $g->maxSelect,
+        'options' => array_map(static fn ($m) => ['id' => $m->id, 'name' => $m->name, 'price' => $m->priceMinor], $g->available()),
+    ], $modifierGroups),
     'tables' => array_map(static fn ($t) => ['id' => $t->id, 'name' => $t->name, 'busy' => $t->openOrders > 0], $tables),
     'tax_rate_bps' => $restaurant->taxRateBps,
     'prices_include_tax' => $restaurant->pricesIncludeTax,
@@ -14,7 +18,8 @@ $data = [
 ];
 $jsStrings = [];
 foreach (['add_items', 'empty_cart', 'pay', 'paying', 'change_due', 'order_placed', 'print', 'new_order', 'clear', 'clear_confirm',
-          'pick_table', 'note_placeholder', 'insufficient', 'exact', 'items_count', 'remove', 'busy', 'no_match', 'offline_retry'] as $key) {
+          'pick_table', 'note_placeholder', 'insufficient', 'exact', 'items_count', 'remove', 'busy', 'no_match', 'offline_retry',
+          'cancel', 'mods_pick', 'mods_range', 'mods_optional', 'mods_add'] as $key) {
     $jsStrings['pos.' . $key] = __('pos.' . $key);
 }
 $this->share('jsStrings', $jsStrings);

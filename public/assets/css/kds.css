@@ -6,6 +6,8 @@
 .kds-mode .topbar { background: rgb(16 18 22 / 92%); border-bottom-color: var(--line-strong); color: #fff; }
 .kds-mode .topbar .btn--ghost { color: var(--text-3); }
 .kds-mode .topbar .btn--ghost:hover { background: var(--line-strong); color: #fff; }
+.kds-mode .topbar .select { background-color: rgb(255 255 255 / 8%); border-color: var(--line-strong); color: #fff; }
+.kds-mode .topbar .select option { color: #111; }
 .kds__status { font-size: 13px; color: var(--accent); font-weight: 600; }
 .kds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 16px; min-height: calc(100vh - var(--topbar)); }
 .kds__col { display: flex; flex-direction: column; min-height: 0; background: var(--text); border: 1px solid var(--line-strong); border-radius: 16px; }
@@ -36,3 +38,4 @@
 .ticket__action--ready { --btn-bg: var(--surface-2); }
 @media (max-width: 960px) { .kds { grid-template-columns: 1fr; } }
 
+.ticket__items .ticket__mods { color: var(--text-2); font-weight: 500; }

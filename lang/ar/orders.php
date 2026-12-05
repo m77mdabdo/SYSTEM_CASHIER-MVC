@@ -54,4 +54,6 @@ return [
     'price' => 'السعر',
     'amount' => 'المبلغ',
     'date' => 'التاريخ',
+    'modifier_rule' => 'اختر خيارات :item: :group',
+    'modifier_unavailable' => 'أحد خيارات :item لم يعد متاحًا',
 ];

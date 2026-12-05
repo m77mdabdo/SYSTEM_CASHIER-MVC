@@ -12,6 +12,7 @@ final class Category
         public readonly int $sortOrder,
         public readonly bool $isActive,
         public readonly int $itemsCount = 0,
+        public readonly ?int $stationId = null,
     ) {
     }
 
@@ -24,6 +25,7 @@ final class Category
             (int) $row['sort_order'],
             (bool) $row['is_active'],
             (int) ($row['items_count'] ?? 0),
+            isset($row['station_id']) ? (int) $row['station_id'] : null,
         );
     }
 }

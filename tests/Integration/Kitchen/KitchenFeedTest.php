@@ -44,7 +44,7 @@ final class KitchenFeedTest extends DatabaseTestCase
         $data = json_decode($response->content(), true);
         $this->assertCount(1, $data['orders']);
         $this->assertSame('001', $data['orders'][0]['number']);
-        $this->assertSame([['name' => 'Falafel wrap', 'qty' => 2, 'note' => 'extra tahini']], $data['orders'][0]['items']);
+        $this->assertSame([['name' => 'Falafel wrap', 'qty' => 2, 'note' => 'extra tahini', 'modifiers' => [], 'station_id' => null]], $data['orders'][0]['items']);
     }
 
     public function test_unchanged_feed_answers_304_without_a_body(): void

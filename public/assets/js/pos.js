@@ -1,6 +1,6 @@
 /**
  * Point of sale screen.
- * The browser only sends item ids, quantities and notes — prices and VAT
+ * The browser only sends item ids, modifier ids, quantities and notes — prices and VAT
  * are always recomputed on the server. Totals here are a live preview.
  */
 (() => {
@@ -12,6 +12,8 @@
     const { api, toast, t, money, readJson, confirm } = window.POS;
     const data = readJson('pos-data');
     const itemsById = new Map(data.items.map((item) => [item.id, item]));
+    const groupsById = new Map(data.modifier_groups.map((group) => [group.id, group]));
+    const optionsById = new Map(data.modifier_groups.flatMap((group) => group.options.map((o) => [o.id, o])));
     const $ = (id) => document.getElementById(id);
 
     const els = {
@@ -43,14 +45,16 @@
         try {
             const saved = JSON.parse(sessionStorage.getItem(data.storage_key) || 'null');
             if (!saved || !Array.isArray(saved.lines)) return null;
-            saved.lines = saved.lines.filter((line) => itemsById.has(line.id));
+            saved.lines = saved.lines
+                .map((line) => ({ ...line, mods: Array.isArray(line.mods) ? line.mods : [] }))
+                .filter((line) => itemsById.has(line.id) && line.mods.every((id) => optionsById.has(id)));
             return saved;
         } catch { return null; }
     }
 
     // ---------------------------------------------------------------- money
     function totals() {
-        const sum = state.lines.reduce((acc, line) => acc + itemsById.get(line.id).price * line.qty, 0);
+        const sum = state.lines.reduce((acc, line) => acc + unitPrice(line) * line.qty, 0);
         const rate = data.tax_rate_bps;
         if (data.prices_include_tax) {
             const denominator = 10000 + rate;
@@ -109,10 +113,21 @@
     }
 
     // ---------------------------------------------------------------- cart
-    function addItem(id) {
-        const line = state.lines.find((l) => l.id === id && !l.note);
+    function unitPrice(line) {
+        return itemsById.get(line.id).price + line.mods.reduce((sum, id) => sum + (optionsById.get(id)?.price ?? 0), 0);
+    }
+
+    async function addItem(id) {
+        const item = itemsById.get(id);
+        let mods = [];
+        if (item.groups.length > 0) {
+            mods = await pickModifiers(item);
+            if (mods === null) return;
+        }
+        const key = mods.slice().sort((a, b) => a - b).join(',');
+        const line = state.lines.find((l) => l.id === id && !l.note && l.mods.slice().sort((a, b) => a - b).join(',') === key);
         if (line) line.qty = Math.min(999, line.qty + 1);
-        else state.lines.push({ id, qty: 1, note: '' });
+        else state.lines.push({ id, qty: 1, note: '', mods });
         update();
         const el = els.grid.querySelector(`.tile[data-id="${id}"]`);
         el?.classList.remove('is-flash');
@@ -148,8 +163,14 @@
                     <input class="input cart__note" maxlength="120">
                 </div>`;
             li.querySelector('.cart__name').textContent = item.name;
-            li.querySelector('.cart__unit').textContent = `${money(item.price)} × ${line.qty}`;
-            li.querySelector('.cart__sum').textContent = money(item.price * line.qty);
+            if (line.mods.length) {
+                const mods = document.createElement('div');
+                mods.className = 'cart__mods';
+                mods.textContent = line.mods.map((m) => optionsById.get(m)?.name).filter(Boolean).join(' · ');
+                li.querySelector('.cart__name').after(mods);
+            }
+            li.querySelector('.cart__unit').textContent = `${money(unitPrice(line))} × ${line.qty}`;
+            li.querySelector('.cart__sum').textContent = money(unitPrice(line) * line.qty);
             li.querySelector('output').textContent = line.qty;
             const note = li.querySelector('.cart__note');
             note.value = line.note;
@@ -251,7 +272,7 @@
             dining_table_id: state.type === 'dine_in' ? state.tableId : null,
             payment_method: state.method,
             paid: state.method === 'cash' && state.paid !== '' ? state.paid : null,
-            items: state.lines.map((l) => ({ id: l.id, qty: l.qty, note: l.note || null })),
+            items: state.lines.map((l) => ({ id: l.id, qty: l.qty, note: l.note || null, modifiers: l.mods })),
         };
 
         try {
@@ -268,6 +289,86 @@
             els.pay.classList.remove('is-loading');
             update();
         }
+    }
+
+    /** Resolves with the chosen modifier ids, or null if the cashier cancels. */
+    function pickModifiers(item) {
+        return new Promise((resolve) => {
+            const groups = item.groups.map((id) => groupsById.get(id)).filter(Boolean);
+            const chosen = new Map(groups.map((g) => [g.id, new Set()]));
+            const dialog = document.createElement('dialog');
+            dialog.className = 'dialog dialog--mods';
+            dialog.innerHTML = `
+                <form method="dialog" class="dialog__body">
+                    <h2 class="dialog__title"></h2>
+                    <div class="mods"></div>
+                </form>
+                <div class="dialog__foot">
+                    <button type="button" class="btn js-cancel"></button>
+                    <button type="button" class="btn btn--primary js-add"></button>
+                </div>`;
+            dialog.querySelector('.dialog__title').textContent = item.name;
+            dialog.querySelector('.js-cancel').textContent = t('pos.cancel');
+            const addButton = dialog.querySelector('.js-add');
+
+            const body = dialog.querySelector('.mods');
+            for (const group of groups) {
+                const fieldset = document.createElement('fieldset');
+                fieldset.className = 'mods__group';
+                const legend = document.createElement('legend');
+                legend.innerHTML = '<span></span><small></small>';
+                legend.querySelector('span').textContent = group.name;
+                legend.querySelector('small').textContent = group.min > 0
+                    ? (group.min === group.max ? t('pos.mods_pick', { count: group.min }) : t('pos.mods_range', { min: group.min, max: group.max }))
+                    : t('pos.mods_optional', { max: group.max });
+                const list = document.createElement('div');
+                list.className = 'mods__options';
+                for (const option of group.options) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'mods__option';
+                    button.dataset.group = group.id;
+                    button.dataset.option = option.id;
+                    button.setAttribute('aria-pressed', 'false');
+                    button.innerHTML = '<span></span><small></small>';
+                    button.querySelector('span').textContent = option.name;
+                    button.querySelector('small').textContent = option.price > 0 ? `+${money(option.price)}` : '';
+                    list.append(button);
+                }
+                fieldset.append(legend, list);
+                body.append(fieldset);
+            }
+
+            const refresh = () => {
+                const ready = groups.every((g) => chosen.get(g.id).size >= g.min);
+                const extra = [...chosen.values()].flatMap((s) => [...s]).reduce((sum, id) => sum + optionsById.get(id).price, 0);
+                addButton.disabled = !ready;
+                addButton.textContent = `${t('pos.mods_add')} · ${money(item.price + extra)}`;
+                dialog.querySelectorAll('.mods__option').forEach((b) =>
+                    b.setAttribute('aria-pressed', String(chosen.get(Number(b.dataset.group)).has(Number(b.dataset.option)))));
+            };
+
+            body.addEventListener('click', (e) => {
+                const button = e.target.closest('.mods__option');
+                if (!button) return;
+                const group = groupsById.get(Number(button.dataset.group));
+                const set = chosen.get(group.id);
+                const id = Number(button.dataset.option);
+                if (set.has(id)) set.delete(id);
+                else if (group.max === 1) { set.clear(); set.add(id); }
+                else if (set.size < group.max) set.add(id);
+                refresh();
+            });
+
+            let result = null;
+            const close = (value) => { result = value; dialog.close(); };
+            dialog.querySelector('.js-cancel').addEventListener('click', () => close(null));
+            addButton.addEventListener('click', () => close([...chosen.values()].flatMap((s) => [...s])));
+            dialog.addEventListener('close', () => { dialog.remove(); resolve(result); els.search.focus(); });
+            document.body.append(dialog);
+            refresh();
+            dialog.showModal();
+        });
     }
 
     function showDone(order) {

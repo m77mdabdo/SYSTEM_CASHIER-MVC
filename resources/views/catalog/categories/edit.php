@@ -5,6 +5,13 @@
     <?= csrf_field() ?>
     <div class="card__body form">
         <?= $this->partial('partials/field', ['name' => 'name', 'label' => __('attributes.name'), 'value' => $category->name, 'attrs' => 'required maxlength="80"']) ?>
+        <?php if ($stations !== []): ?>
+            <?php $stationOptions = ['' => __('catalog.station_all')];
+            foreach ($stations as $station) {
+                $stationOptions[(string) $station->id] = $station->name;
+            } ?>
+            <?= $this->partial('partials/field', ['name' => 'station_id', 'label' => __('catalog.station'), 'type' => 'select', 'options' => $stationOptions, 'value' => (string) $category->stationId, 'hint' => __('catalog.station_hint')]) ?>
+        <?php endif ?>
         <?= $this->partial('partials/field', ['name' => 'sort_order', 'label' => __('attributes.sort_order'), 'type' => 'number', 'value' => $category->sortOrder, 'attrs' => 'min="0" max="9999"']) ?>
         <input type="hidden" name="is_active" value="0">
         <label class="switch">

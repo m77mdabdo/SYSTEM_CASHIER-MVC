@@ -54,4 +54,6 @@ return [
     'price' => 'Price',
     'amount' => 'Amount',
     'date' => 'Date',
+    'modifier_rule' => 'Choose the options for :item: :group',
+    'modifier_unavailable' => 'An option for :item is no longer available',
 ];

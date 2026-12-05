@@ -24,4 +24,9 @@ return [
     'no_match' => 'No items match.',
     'offline_retry' => 'No connection. The order was not lost — press Pay again to retry safely.',
     'cash_received' => 'Cash received',
+    'cancel' => 'Cancel',
+    'mods_pick' => 'Pick :count',
+    'mods_range' => 'Pick :min to :max',
+    'mods_optional' => 'Optional, up to :max',
+    'mods_add' => 'Add',
 ];

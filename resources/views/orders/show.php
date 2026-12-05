@@ -27,7 +27,7 @@
             <tbody>
             <?php foreach ($order->items as $item): ?>
                 <tr>
-                    <td><span class="cell-title"><?= e($item['name']) ?></span><?php if ($item['note']): ?><br><span class="cell-sub"><?= e($item['note']) ?></span><?php endif ?></td>
+                    <td><span class="cell-title"><?= e($item['name']) ?></span><?php if ($item['modifiers'] !== []): ?><br><span class="cell-sub"><?= e(implode(' · ', array_map(static fn ($m) => $m['name'] . ($m['price_minor'] > 0 ? ' +' . money($m['price_minor'], false) : ''), $item['modifiers']))) ?></span><?php endif ?><?php if ($item['note']): ?><br><span class="cell-sub"><?= e($item['note']) ?></span><?php endif ?></td>
                     <td class="num"><?= e($item['quantity']) ?></td>
                     <td class="num"><?= e(money($item['unit_price_minor'], false)) ?></td>
                     <td class="num cell-title"><?= e(money($item['line_total_minor'], false)) ?></td>

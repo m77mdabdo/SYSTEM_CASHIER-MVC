@@ -16,6 +16,7 @@ final class MenuItem
         public readonly bool $isAvailable,
         public readonly int $sortOrder,
         public readonly ?string $categoryName = null,
+        public readonly ?int $stationId = null,
     ) {
     }
 
@@ -32,6 +33,7 @@ final class MenuItem
             (bool) $row['is_available'],
             (int) $row['sort_order'],
             isset($row['category_name']) ? (string) $row['category_name'] : null,
+            isset($row['station_id']) ? (int) $row['station_id'] : null,
         );
     }
 }

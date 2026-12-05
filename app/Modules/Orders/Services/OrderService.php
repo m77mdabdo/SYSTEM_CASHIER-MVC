@@ -9,7 +9,9 @@ use App\Core\Exceptions\DomainException;
 use App\Core\Exceptions\NotFoundException;
 use App\Core\Support\Clock;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Catalog\Domain\ModifierGroup;
 use App\Modules\Catalog\Repositories\MenuItemRepository;
+use App\Modules\Catalog\Repositories\ModifierRepository;
 use App\Modules\Orders\Domain\Order;
 use App\Modules\Orders\Domain\OrderStatus;
 use App\Modules\Orders\Domain\OrderType;
@@ -31,6 +33,7 @@ final class OrderService
         private Connection $db,
         private OrderRepositoryInterface $orders,
         private MenuItemRepository $menu,
+        private ModifierRepository $modifiers,
         private DiningTableRepository $tables,
         private RestaurantRepository $restaurants,
         private TenantContext $tenant,
@@ -56,7 +59,7 @@ final class OrderService
      *     paid_minor?: ?int,
      *     note?: ?string,
      *     shift_id?: ?int,
-     *     items: list<array{id: int, qty: int, note?: ?string}>
+     *     items: list<array{id: int, qty: int, note?: ?string, modifiers?: list<int>}>
      * } $command
      * @return array{order: Order, created: bool}
      */
@@ -171,20 +174,26 @@ final class OrderService
 
     /**
      * Merge duplicate lines, load prices from the database and build snapshots.
+     * Modifiers are checked against the groups offered on each item and their
+     * min/max rules; their prices come from the database like the item's.
      *
-     * @param list<array{id: int, qty: int, note?: ?string}> $requested
-     * @return list<array{menu_item_id: int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string}>
+     * @param list<array{id: int, qty: int, note?: ?string, modifiers?: list<int>}> $requested
+     * @return list<array{menu_item_id: int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string, modifiers: list<array{group: string, name: string, price_minor: int}>, station_id: ?int}>
      */
     private function priceLines(array $requested): array
     {
         $merged = [];
         foreach ($requested as $line) {
             $note = isset($line['note']) && $line['note'] !== '' ? (string) $line['note'] : null;
-            $key = $line['id'] . '|' . $note;
-            $merged[$key] = ['id' => $line['id'], 'qty' => ($merged[$key]['qty'] ?? 0) + $line['qty'], 'note' => $note];
+            $modifiers = array_values(array_unique(array_map('intval', $line['modifiers'] ?? [])));
+            sort($modifiers);
+            $key = $line['id'] . '|' . implode(',', $modifiers) . '|' . $note;
+            $merged[$key] = ['id' => $line['id'], 'qty' => ($merged[$key]['qty'] ?? 0) + $line['qty'], 'note' => $note, 'modifiers' => $modifiers];
         }
 
-        $items = $this->menu->findSellable(array_values(array_unique(array_column($merged, 'id'))));
+        $itemIds = array_values(array_unique(array_column($merged, 'id')));
+        $items = $this->menu->findSellable($itemIds);
+        $offered = $this->modifiers->forItems($itemIds);
 
         $lines = [];
         foreach ($merged as $line) {
@@ -192,17 +201,56 @@ final class OrderService
             if ($line['qty'] > 999) {
                 throw new DomainException('orders.quantity_too_large', [], 'items');
             }
+            $chosen = $this->chooseModifiers($item->name, $offered['byItem'][$item->id] ?? [], $offered['groups'], $line['modifiers']);
+            $unit = $item->priceMinor + array_sum(array_column($chosen, 'price_minor'));
             $lines[] = [
                 'menu_item_id' => $item->id,
                 'name' => $item->name,
-                'unit_price_minor' => $item->priceMinor,
+                'unit_price_minor' => $unit,
                 'quantity' => $line['qty'],
-                'line_total_minor' => $item->priceMinor * $line['qty'],
+                'line_total_minor' => $unit * $line['qty'],
                 'note' => $line['note'],
+                'modifiers' => $chosen,
+                'station_id' => $item->stationId,
             ];
         }
 
         return $lines;
+    }
+
+    /**
+     * @param list<int>                 $groupIds groups offered on the item
+     * @param array<int, ModifierGroup> $groups
+     * @param list<int>                 $modifierIds
+     * @return list<array{group: string, name: string, price_minor: int}>
+     */
+    private function chooseModifiers(string $itemName, array $groupIds, array $groups, array $modifierIds): array
+    {
+        $chosen = [];
+        $remaining = array_flip($modifierIds);
+        foreach ($groupIds as $groupId) {
+            $group = $groups[$groupId] ?? null;
+            if ($group === null) {
+                continue;
+            }
+            $picked = 0;
+            foreach ($group->available() as $modifier) {
+                if (isset($remaining[$modifier->id])) {
+                    unset($remaining[$modifier->id]);
+                    $picked++;
+                    $chosen[] = ['group' => $group->name, 'name' => $modifier->name, 'price_minor' => $modifier->priceMinor];
+                }
+            }
+            if ($picked < $group->minSelect || $picked > $group->maxSelect) {
+                throw new DomainException('orders.modifier_rule', ['item' => $itemName, 'group' => $group->name], 'items');
+            }
+        }
+        if ($remaining !== []) {
+            // An option that is not offered on this item, sold out, or from another restaurant.
+            throw new DomainException('orders.modifier_unavailable', ['item' => $itemName], 'items');
+        }
+
+        return $chosen;
     }
 
     private function resolveTable(OrderType $type, ?int $tableId): ?int

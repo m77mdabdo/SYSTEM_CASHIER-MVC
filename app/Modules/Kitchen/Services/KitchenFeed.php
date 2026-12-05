@@ -35,13 +35,30 @@ final class KitchenFeed
         return '"k' . $version . '"';
     }
 
-    /** @return array{version: int, server_time: string, orders: list<array<string, mixed>>} */
-    public function snapshot(int $version): array
+    /**
+     * Active orders. With a station, each order keeps only the lines for that
+     * station (lines without a station show everywhere); orders left empty are dropped.
+     *
+     * @return array{version: int, server_time: string, orders: list<array<string, mixed>>}
+     */
+    public function snapshot(int $version, ?int $stationId = null): array
     {
+        $orders = array_map(self::present(...), $this->orders->active());
+        if ($stationId !== null) {
+            $orders = array_values(array_filter(array_map(static function (array $order) use ($stationId): array {
+                $order['items'] = array_values(array_filter(
+                    $order['items'],
+                    static fn (array $i): bool => $i['station_id'] === null || $i['station_id'] === $stationId,
+                ));
+
+                return $order;
+            }, $orders), static fn (array $order): bool => $order['items'] !== []));
+        }
+
         return [
             'version' => $version,
             'server_time' => $this->clock->now()->format('Y-m-d\TH:i:s\Z'),
-            'orders' => array_map(self::present(...), $this->orders->active()),
+            'orders' => $orders,
         ];
     }
 
@@ -60,6 +77,8 @@ final class KitchenFeed
                 'name' => $i['name'],
                 'qty' => $i['quantity'],
                 'note' => $i['note'],
+                'modifiers' => array_map(static fn (array $m): string => $m['name'], $i['modifiers']),
+                'station_id' => $i['station_id'],
             ], $order->items),
         ];
     }

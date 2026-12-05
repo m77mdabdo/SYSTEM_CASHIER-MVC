@@ -13,6 +13,7 @@ use App\Core\Session\Session;
 use App\Core\Validation\Validator;
 use App\Core\View\View;
 use App\Modules\Catalog\Repositories\CategoryRepository;
+use App\Modules\Catalog\Repositories\StationRepository;
 use App\Modules\Catalog\Services\CategoryService;
 
 final class CategoryController
@@ -26,6 +27,7 @@ final class CategoryController
     public function __construct(
         private CategoryService $service,
         private CategoryRepository $categories,
+        private StationRepository $stations,
         private Validator $validator,
         private View $view,
         private Session $session,
@@ -48,13 +50,17 @@ final class CategoryController
 
     public function edit(int $id): Response
     {
-        return new Response($this->view->render('catalog/categories/edit', ['category' => $this->service->find($id)]));
+        return new Response($this->view->render('catalog/categories/edit', [
+            'category' => $this->service->find($id),
+            'stations' => $this->stations->all(),
+        ]));
     }
 
     public function update(Request $request, int $id): RedirectResponse
     {
-        $data = $this->validator->validate($request->all(), self::RULES);
+        $data = $this->validator->validate($request->all(), self::RULES + ['station_id' => 'nullable|integer']);
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
+        $data['station_id'] = isset($data['station_id']) && $data['station_id'] !== '' ? (int) $data['station_id'] : null;
         $this->service->update($id, $data);
 
         return $this->back('common.saved');
