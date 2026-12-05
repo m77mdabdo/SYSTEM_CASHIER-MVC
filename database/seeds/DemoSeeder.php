@@ -23,10 +23,12 @@ use DateTimeZone;
  * realistic order history placed through the real OrderService.
  *
  * Accounts (password Demo@12345): owner@ / manager@ / cashier@ / kitchen@demo.test
+ * Every demo account also has the terminal PIN 2468 (pair a device under /devices).
  */
 final class DemoSeeder
 {
     public const PASSWORD = 'Demo@12345';
+    public const PIN = '2468';
 
     private const MENU = [
         'الأطباق الرئيسية' => [['كبسة دجاج', 3200], ['مندي لحم', 5800], ['مقلوبة', 3600], ['برياني دجاج', 3000], ['مشاوي مشكلة', 6500]],
@@ -70,7 +72,12 @@ final class DemoSeeder
         foreach (['owner' => 'محمد عبده', 'manager' => 'سارة القحطاني', 'cashier' => 'أحمد علي', 'kitchen' => 'الشيف خالد'] as $role => $name) {
             $staff[$role] = $this->users->create(['name' => $name, 'email' => "{$role}@demo.test", 'password_hash' => $hash, 'role' => $role, 'locale' => 'ar'], $restaurantId);
         }
-        $this->users->create(['name' => 'نورة سعد', 'email' => 'cashier2@demo.test', 'password_hash' => $hash, 'role' => 'cashier', 'locale' => 'ar'], $restaurantId);
+        $staff['cashier2'] = $this->users->create(['name' => 'نورة سعد', 'email' => 'cashier2@demo.test', 'password_hash' => $hash, 'role' => 'cashier', 'locale' => 'ar'], $restaurantId);
+        $pinHash = $this->hasher->hash(self::PIN);
+        foreach ($staff as $userId) {
+            $this->users->setPin($userId, $pinHash);
+        }
+        $this->db->insert('INSERT INTO registers (restaurant_id, name) VALUES (?, ?)', [$restaurantId, 'الدرج الرئيسي']);
 
         $itemIds = [];
         $sort = 0;

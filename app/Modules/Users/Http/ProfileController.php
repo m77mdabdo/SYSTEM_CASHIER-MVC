@@ -15,6 +15,7 @@ use App\Core\Validation\ValidationException;
 use App\Core\Validation\Validator;
 use App\Core\View\View;
 use App\Modules\Auth\Services\Auth;
+use App\Modules\Auth\Services\PinService;
 use App\Modules\Users\Repositories\UserRepository;
 
 /** The signed-in user's own name, language, theme and password. Open to every role. */
@@ -29,12 +30,15 @@ final class ProfileController
         private Session $session,
         private Translator $translator,
         private Config $config,
+        private PinService $pins,
     ) {
     }
 
     public function show(): Response
     {
-        return new Response($this->view->render('profile/show', ['user' => $this->auth->userOrFail()]));
+        $user = $this->auth->userOrFail();
+
+        return new Response($this->view->render('profile/show', ['user' => $user, 'hasPin' => $this->users->hasPin($user->id)]));
     }
 
     public function update(Request $request): RedirectResponse
@@ -61,15 +65,44 @@ final class ProfileController
             'password' => 'required|string|between:8,200|confirmed',
         ]);
 
-        if (! $this->hasher->verify((string) $request->input('current_password'), $this->users->passwordHash($user->id))) {
-            throw ValidationException::withMessage('current_password', $this->translator->get('profile.wrong_password'));
-        }
+        $this->verifyPassword($user->id, (string) $request->input('current_password'), 'current_password');
 
         $this->users->setPassword($user->id, $this->hasher->hash((string) $request->input('password')));
         $this->session->regenerate();
         $this->session->flash('flash.success', $this->translator->get('profile.password_changed'));
 
         return $this->back();
+    }
+
+    /** Setting a PIN asks for the password: a PIN opens every paired terminal. */
+    public function pin(Request $request): RedirectResponse
+    {
+        $user = $this->auth->userOrFail();
+        $this->validator->validate($request->all(), [
+            'pin_password' => 'required|string',
+            'pin' => 'required|string|confirmed',
+        ]);
+        $this->verifyPassword($user->id, (string) $request->input('pin_password'), 'pin_password');
+
+        $this->pins->set($user, (string) $request->input('pin'));
+        $this->session->flash('flash.success', $this->translator->get('profile.pin_saved'));
+
+        return $this->back();
+    }
+
+    public function removePin(): RedirectResponse
+    {
+        $this->pins->remove($this->auth->userOrFail());
+        $this->session->flash('flash.success', $this->translator->get('profile.pin_removed'));
+
+        return $this->back();
+    }
+
+    private function verifyPassword(int $userId, string $password, string $field): void
+    {
+        if (! $this->hasher->verify($password, $this->users->passwordHash($userId))) {
+            throw ValidationException::withMessage($field, $this->translator->get('profile.wrong_password'));
+        }
     }
 
     private function back(): RedirectResponse
