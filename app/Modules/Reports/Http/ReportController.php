@@ -57,6 +57,8 @@ final class ReportController
 
     private function range(Request $request): DateRange
     {
-        return DateRange::fromInput($request->query('from'), $request->query('to'), $this->clock->now(), $this->tenant->restaurant()->timezone);
+        $restaurant = $this->tenant->restaurant();
+
+        return DateRange::fromInput($request->query('from'), $request->query('to'), $this->clock->now(), $restaurant->timezone, $restaurant->dayCutoffHour);
     }
 }

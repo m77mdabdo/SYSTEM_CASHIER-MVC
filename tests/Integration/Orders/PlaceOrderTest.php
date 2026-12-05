@@ -71,13 +71,22 @@ final class PlaceOrderTest extends DatabaseTestCase
         ], $rows);
     }
 
-    public function test_business_date_follows_the_restaurant_time_zone(): void
+    public function test_business_date_follows_the_restaurant_time_zone_and_cutoff(): void
     {
-        // 22:30 UTC on Jan 15 is 01:30 on Jan 16 in Riyadh (UTC+3).
-        $this->clock->advance('+13 hours');
+        // 01:30 UTC on Jan 16 is 04:30 in Riyadh, after the 04:00 cut-off.
+        $this->clock->advance('+16 hours');
         $this->postJson('/pos/orders', $this->order());
 
         $this->assertSame('2026-01-16', $this->db->scalar('SELECT business_date FROM orders'));
+    }
+
+    public function test_late_night_orders_count_towards_the_previous_trading_day(): void
+    {
+        // 22:30 UTC on Jan 15 is 01:30 on Jan 16 in Riyadh, before the cut-off.
+        $this->clock->advance('+13 hours');
+        $this->postJson('/pos/orders', $this->order());
+
+        $this->assertSame('2026-01-15', $this->db->scalar('SELECT business_date FROM orders'));
     }
 
     public function test_numbering_is_independent_per_restaurant(): void

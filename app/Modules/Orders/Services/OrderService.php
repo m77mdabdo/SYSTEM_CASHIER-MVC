@@ -20,7 +20,6 @@ use App\Modules\Tenancy\Domain\Restaurant;
 use App\Modules\Tenancy\Repositories\RestaurantRepository;
 use App\Modules\Tenancy\TenantContext;
 use App\Modules\Users\Domain\User;
-use DateTimeZone;
 
 /**
  * Order lifecycle: placing (the POS critical path), status moves and cancellation.
@@ -92,7 +91,7 @@ final class OrderService
             [$paid, $change] = $this->settle($method, $totals->total, $command['paid_minor'] ?? null);
 
             $now = $this->clock->now();
-            $businessDate = $now->setTimezone(new DateTimeZone($restaurant->timezone))->format('Y-m-d');
+            $businessDate = $restaurant->businessDate($now);
 
             $id = $this->orders->insert([
                 'business_date' => $businessDate,

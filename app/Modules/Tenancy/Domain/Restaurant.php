@@ -24,6 +24,7 @@ final class Restaurant
         public readonly ?string $accentColor = null,
         public readonly ?string $logoPath = null,
         public readonly int $brandVersion = 1,
+        public readonly int $dayCutoffHour = 4,
     ) {
     }
 
@@ -48,7 +49,20 @@ final class Restaurant
             isset($row['accent_color']) ? (string) $row['accent_color'] : null,
             isset($row['logo_path']) ? (string) $row['logo_path'] : null,
             (int) ($row['brand_version'] ?? 1),
+            (int) ($row['day_cutoff_hour'] ?? 4),
         );
+    }
+
+    /**
+     * The trading day an instant belongs to. Orders after midnight but before
+     * the cut-off hour count towards the previous day (late-night trade).
+     */
+    public function businessDate(\DateTimeImmutable $instant): string
+    {
+        return $instant
+            ->setTimezone(new \DateTimeZone($this->timezone))
+            ->modify('-' . $this->dayCutoffHour . ' hours')
+            ->format('Y-m-d');
     }
 
     public function initials(): string
