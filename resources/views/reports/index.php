@@ -19,25 +19,25 @@ $query = ['from' => $range->from, 'to' => $range->to];
 <?= $this->partial('partials/page_head', [
     'title' => __('reports.title'),
     'subtitle' => __('reports.range', ['from' => $range->from, 'to' => $range->to]),
-    'actions' => '<a class="btn" href="' . e(url('/reports/export', $query)) . '">' . icon('file-down') . e(__('reports.export')) . '</a>',
+    'actions' => '<a class="btn" href="' . e(url('/reports/export', $query)) . '">' . e(__('reports.export')) . '</a>',
 ]) ?>
 <div class="stack">
     <form class="card card__body filters" method="get" action="<?= e(url('/reports')) ?>">
         <div class="field"><label class="label" for="from"><?= e(__('reports.from')) ?></label><input class="input" type="date" id="from" name="from" value="<?= e($range->from) ?>"></div>
         <div class="field"><label class="label" for="to"><?= e(__('reports.to')) ?></label><input class="input" type="date" id="to" name="to" value="<?= e($range->to) ?>"></div>
-        <button class="btn btn--primary" type="submit"><?= icon('calendar', 'icon--sm') ?><?= e(__('reports.apply')) ?></button>
+        <button class="btn btn--primary" type="submit"><?= e(__('reports.apply')) ?></button>
         <p class="hint grow"><?= e(__('reports.cancelled_excluded')) ?></p>
     </form>
 
     <div class="stats">
-        <div class="card stat">
+        <div class="stat">
             <p class="stat__label"><?= e(__('reports.gross')) ?></p>
             <p class="stat__value"><?= e(money($s['gross'])) ?></p>
             <p class="stat__meta"><?= $this->partial('partials/delta', ['change' => $report['change'], 'label' => __('reports.vs_previous')]) ?></p>
         </div>
-        <div class="card stat"><p class="stat__label"><?= e(__('reports.net')) ?></p><p class="stat__value"><?= e(money($s['net'])) ?></p><p class="stat__meta"><?= e(__('reports.vat_line', ['amount' => money($s['tax'])])) ?></p></div>
-        <div class="card stat"><p class="stat__label"><?= e(__('reports.orders')) ?></p><p class="stat__value"><?= e(number_format($s['orders'])) ?></p><p class="stat__meta"><?= e(__('reports.average', ['amount' => money($s['average'])])) ?></p></div>
-        <div class="card stat"><p class="stat__label"><?= e(__('reports.cancelled')) ?></p><p class="stat__value"><?= e(number_format($s['cancelled'])) ?></p><p class="stat__meta"><?= e(money($s['cancelled_amount'])) ?></p></div>
+        <div class="stat"><p class="stat__label"><?= e(__('reports.net')) ?></p><p class="stat__value"><?= e(money($s['net'])) ?></p><p class="stat__meta"><?= e(__('reports.vat_line', ['amount' => money($s['tax'])])) ?></p></div>
+        <div class="stat"><p class="stat__label"><?= e(__('reports.orders')) ?></p><p class="stat__value"><?= e(number_format($s['orders'])) ?></p><p class="stat__meta"><?= e(__('reports.average', ['amount' => money($s['average'])])) ?></p></div>
+        <div class="stat"><p class="stat__label"><?= e(__('reports.cancelled')) ?></p><p class="stat__value"><?= e(number_format($s['cancelled'])) ?></p><p class="stat__meta"><?= e(money($s['cancelled_amount'])) ?></p></div>
     </div>
 
     <section class="card">

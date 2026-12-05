@@ -11,4 +11,5 @@ return [
     '503' => 'The service is temporarily unavailable.',
     'title' => 'Error :status',
     'back_home' => 'Back to home',
+    'code' => 'Error',
 ];

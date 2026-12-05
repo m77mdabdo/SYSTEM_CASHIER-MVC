@@ -3,7 +3,7 @@
 <?= $this->partial('partials/page_head', [
     'title' => __('orders.title'),
     'subtitle' => __('orders.subtitle'),
-    'actions' => can('pos.use') ? '<a class="btn btn--accent" href="' . e(url('/pos')) . '">' . icon('monitor') . e(__('nav.pos')) . '</a>' : '',
+    'actions' => can('pos.use') ? '<a class="btn btn--primary" href="' . e(url('/pos')) . '" data-full>' . e(__('nav.pos')) . '</a>' : '',
 ]) ?>
 <div class="card">
     <form class="card__head filters" method="get" action="<?= e(url('/orders')) ?>">
@@ -24,10 +24,10 @@
             <label class="label" for="number"><?= e(__('orders.search_number')) ?></label>
             <input class="input" type="number" id="number" name="number" min="1" value="<?= e($filters['number']) ?>">
         </div>
-        <button class="btn" type="submit"><?= icon('search', 'icon--sm') ?><?= e(__('common.filter')) ?></button>
+        <button class="btn" type="submit"><?= e(__('common.filter')) ?></button>
     </form>
     <?php if ($page->items === []): ?>
-        <div class="empty"><?= icon('receipt') ?><h3><?= e(__('orders.empty')) ?></h3></div>
+        <div class="empty"><h3><?= e(__('orders.empty')) ?></h3></div>
     <?php else: ?>
         <div class="table-wrap">
             <table class="table">
@@ -45,12 +45,12 @@
                 <tbody>
                 <?php foreach ($page->items as $order): ?>
                     <tr>
-                        <td><a class="cell-title num" href="<?= e(url('/orders/' . $order->id)) ?>">#<?= e($order->displayNumber()) ?></a></td>
+                        <td><a class="row-link" href="<?= e(url('/orders/' . $order->id)) ?>"><span class="stub stub--sm"><span class="stub__number">#<?= e($order->displayNumber()) ?></span></span></a></td>
                         <td class="num muted"><?= e(local_time($order->placedAt, 'H:i')) ?></td>
                         <td><?= e(__('orders.type_' . $order->type->value)) ?><?= $order->tableName ? ' · <span class="muted">' . e($order->tableName) . '</span>' : '' ?></td>
                         <td class="num"><?= e($order->itemCount()) ?></td>
                         <td class="num cell-title"><?= e(money($order->totalMinor)) ?></td>
-                        <td><?= icon($order->paymentMethod->value === 'cash' ? 'banknote' : 'credit-card', 'icon--sm') ?></td>
+                        <td class="secondary"><?= e(__('orders.payment_' . $order->paymentMethod->value)) ?></td>
                         <td><?= $this->partial('orders/partials/status', ['status' => $order->status]) ?></td>
                         <td class="muted"><?= e($order->cashierName ?? __('common.none')) ?></td>
                         <td class="actions">

@@ -1,16 +1,16 @@
 <?php $this->extend('layouts/app') ?>
 <?php $this->section('title') ?><?= e(__('orders.order')) ?> #<?= e($order->displayNumber()) ?><?php $this->end() ?>
 <?php ob_start() ?>
-    <a class="btn" href="<?= e(url('/orders/' . $order->id . '/receipt')) ?>" target="_blank" rel="noopener"><?= icon('printer') ?><?= e(__('orders.print')) ?></a>
+    <a class="btn" href="<?= e(url('/orders/' . $order->id . '/receipt')) ?>" target="_blank" rel="noopener"><?= e(__('orders.print')) ?></a>
     <?php if ($order->status->value === 'ready' && can('pos.use')): ?>
         <form method="post" action="<?= e(url('/orders/' . $order->id . '/complete')) ?>"><?= csrf_field() ?>
-            <button class="btn btn--primary" type="submit"><?= icon('check') ?><?= e(__('orders.complete')) ?></button>
+            <button class="btn btn--primary" type="submit"><?= e(__('orders.complete')) ?></button>
         </form>
     <?php endif ?>
     <?php if (in_array($order->status->value, ['pending', 'preparing'], true) && can('orders.cancel')): ?>
         <form method="post" action="<?= e(url('/orders/' . $order->id . '/cancel')) ?>" data-confirm="<?= e(__('orders.cancel_confirm', ['number' => $order->displayNumber()])) ?>" data-confirm-label="<?= e(__('orders.cancel')) ?>" data-confirm-reason>
             <?= csrf_field() ?>
-            <button class="btn btn--danger" type="submit"><?= icon('ban') ?><?= e(__('orders.cancel')) ?></button>
+            <button class="btn btn--danger" type="submit"><?= e(__('orders.cancel')) ?></button>
         </form>
     <?php endif ?>
 <?php $actions = (string) ob_get_clean() ?>
