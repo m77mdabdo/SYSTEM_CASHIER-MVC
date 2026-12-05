@@ -1,0 +1,148 @@
+# 04 · Core flows
+
+## 1. Restaurant onboarding
+
+A new restaurant signs up and becomes a tenant with its owner account in one transaction.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor O as Owner
+    participant C as Tenancy\OnboardingController
+    participant S as OnboardingService
+    participant DB as DB (transaction)
+    O->>C: POST /register (restaurant, name, email, password)
+    C->>C: CSRF ✓, rate limit ✓, validate
+    C->>S: register(input)
+    S->>DB: BEGIN
+    S->>DB: INSERT restaurants (slug made unique)
+    S->>DB: INSERT users (role = owner, argon2id hash)
+    S->>DB: INSERT default categories + tables
+    S->>DB: COMMIT
+    S-->>C: owner
+    C->>C: session regenerate, log in
+    C-->>O: 302 /dashboard
+```
+
+## 2. Login with throttling
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Staff
+    participant C as Auth\LoginController
+    participant L as RateLimiter
+    participant A as AuthService
+    U->>C: POST /login (email, password)
+    C->>L: tooManyAttempts(email|ip, 5 / 15 min)?
+    alt locked
+        C-->>U: 429 "try again in N minutes"
+    else allowed
+        C->>A: attempt(email, password)
+        A->>A: password_verify (constant-time; dummy hash when user unknown)
+        alt valid and active
+            A->>A: rehash if algorithm changed, last_login_at = now
+            C->>L: clear(key)
+            C->>C: session_regenerate_id, store user id
+            C-->>U: 302 to role home (POS / Kitchen / Dashboard)
+        else invalid
+            C->>L: hit(key)
+            C-->>U: back with generic "invalid credentials"
+        end
+    end
+```
+
+The error message never says whether the email exists.
+
+## 3. Placing an order at the POS (the critical path)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor K as Cashier
+    participant UI as pos.js
+    participant C as Orders\PosController
+    participant S as OrderService
+    participant P as PriceCalculator
+    participant N as OrderNumberGenerator
+    participant R as OrderRepository
+    participant DB as DB
+
+    K->>UI: add items, choose type/table, enter cash
+    UI->>C: POST /pos/orders (JSON: items[id, qty, note], type, table, payment, paid, idempotency_key) + X-CSRF-Token
+    C->>C: validate shape (422 on error)
+    C->>S: place(command)
+    S->>R: findByIdempotencyKey(key)
+    alt already placed (retry / double click)
+        S-->>C: existing order (200, same receipt)
+    else new
+        S->>DB: BEGIN
+        S->>DB: SELECT menu items WHERE restaurant_id = ? AND id IN (...) AND is_available
+        Note over S: prices come from the DB, never from the client
+        S->>P: calculate(lines, tax rate, inclusive?)
+        P-->>S: subtotal, tax, total (integer halalas)
+        S->>S: cash ≥ total? change = paid − total
+        S->>N: next(restaurant, business_date)
+        S->>R: insert order + items (one multi-row INSERT)
+        S->>DB: UPDATE restaurants SET kitchen_version = kitchen_version + 1
+        S->>DB: COMMIT
+        S-->>C: order
+    end
+    C-->>UI: 201 {id, number, total, change, receipt_url}
+    UI->>K: show change due, open receipt for printing
+```
+
+Failure modes handled: unknown or unavailable item → 422; tendered cash below total → 422; table from another restaurant → 422; duplicate submit → same order returned; DB error → full rollback, nothing half-written.
+
+## 4. Kitchen display with conditional polling
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant KDS as kitchen.js (every 4 s)
+    participant C as Kitchen\KitchenController
+    participant DB as DB
+    KDS->>C: GET /kitchen/feed  If-None-Match: "v812"
+    C->>DB: SELECT kitchen_version FROM restaurants WHERE id = ? (PK lookup)
+    alt version unchanged
+        C-->>KDS: 304 Not Modified (no body)
+    else changed
+        C->>DB: active orders (status IN pending, preparing, ready) — index (restaurant_id, status, placed_at)
+        C->>DB: their items in ONE query (order_id IN …)
+        C-->>KDS: 200 JSON + ETag "v815"
+    end
+    KDS->>C: POST /kitchen/orders/{id}/advance (CSRF)
+    C->>C: policy: kitchen.update
+    C->>DB: transition via OrderStatus, bump kitchen_version
+    C-->>KDS: 200 new status
+```
+
+Most polls are a primary-key read returning 304, which keeps a busy kitchen screen cheap. Server-Sent Events are the next step (see roadmap) without changing the version mechanism.
+
+## 5. Cancelling an order
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor M as Manager
+    participant C as Orders\OrderController
+    participant Pol as OrderPolicy
+    participant S as OrderService
+    participant A as AuditLogger
+    M->>C: POST /orders/{id}/cancel (reason)
+    C->>Pol: can(user, orders.cancel)?
+    alt no
+        C-->>M: 403
+    else yes
+        C->>S: cancel(id, reason, user)
+        S->>S: load order (tenant-scoped, FOR UPDATE)
+        S->>S: OrderStatus::canTransitionTo(cancelled)?
+        S->>A: log("order.cancelled", order, {reason, total})
+        S-->>C: ok
+        C-->>M: 302 back with flash
+    end
+```
+
+## 6. Receipt
+
+`GET /orders/{id}/receipt` renders an 80 mm print layout: restaurant name, VAT number, order number, date/time in the restaurant's zone, line items, subtotal, VAT, total, paid, change, and a ZATCA phase-1 QR code (TLV: seller name, VAT number, timestamp, total, VAT — base64). The page calls `window.print()` from its own script file.
