@@ -58,11 +58,16 @@ final class OrderRepository implements OrderRepositoryInterface
         $values = [];
         $bindings = [];
         foreach ($items as $item) {
-            $values[] = '(?, ?, ?, ?, ?, ?, ?, ?)';
-            array_push($bindings, $tenantId, $orderId, $item['menu_item_id'], $item['name'], $item['unit_price_minor'], $item['quantity'], $item['line_total_minor'], $item['note']);
+            $values[] = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+            array_push(
+                $bindings, $tenantId, $orderId, $item['menu_item_id'], $item['name'], $item['unit_price_minor'], $item['quantity'],
+                $item['line_total_minor'], $item['note'],
+                ($item['modifiers'] ?? []) === [] ? null : json_encode($item['modifiers'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                $item['station_id'] ?? null,
+            );
         }
         $this->db->execute(
-            'INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name, unit_price_minor, quantity, line_total_minor, note) VALUES '
+            'INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name, unit_price_minor, quantity, line_total_minor, note, modifiers, station_id) VALUES '
             . implode(', ', $values),
             $bindings,
         );

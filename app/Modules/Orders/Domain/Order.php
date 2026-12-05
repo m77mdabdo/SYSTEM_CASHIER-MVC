@@ -7,7 +7,7 @@ namespace App\Modules\Orders\Domain;
 final class Order
 {
     /**
-     * @param list<array{id: int, menu_item_id: ?int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string}> $items
+     * @param list<array{id: int, menu_item_id: ?int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string, modifiers: list<array{group: string, name: string, price_minor: int}>, station_id: ?int}> $items
      */
     public function __construct(
         public readonly int $id,
@@ -77,8 +77,25 @@ final class Order
                 'quantity' => (int) $i['quantity'],
                 'line_total_minor' => (int) $i['line_total_minor'],
                 'note' => isset($i['note']) ? (string) $i['note'] : null,
+                'modifiers' => self::decodeModifiers($i['modifiers'] ?? null),
+                'station_id' => isset($i['station_id']) ? (int) $i['station_id'] : null,
             ], $items),
         );
+    }
+
+    /** @return list<array{group: string, name: string, price_minor: int}> */
+    private static function decodeModifiers(mixed $json): array
+    {
+        $list = is_string($json) ? json_decode($json, true) : null;
+        if (! is_array($list)) {
+            return [];
+        }
+
+        return array_values(array_map(static fn (array $m): array => [
+            'group' => (string) ($m['group'] ?? ''),
+            'name' => (string) ($m['name'] ?? ''),
+            'price_minor' => (int) ($m['price_minor'] ?? 0),
+        ], array_filter($list, 'is_array')));
     }
 
     /** Receipt / screen number, e.g. "042". Resets daily per restaurant. */

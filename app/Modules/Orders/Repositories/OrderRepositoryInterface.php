@@ -16,7 +16,7 @@ interface OrderRepositoryInterface
 
     /**
      * @param array<string, mixed>                                                                                              $order
-     * @param list<array{menu_item_id: int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string}> $items
+     * @param list<array{menu_item_id: int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string, modifiers?: list<array{group: string, name: string, price_minor: int}>, station_id?: ?int}> $items
      */
     public function insert(array $order, array $items): int;
 
