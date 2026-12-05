@@ -273,6 +273,10 @@
         input.focus();
     });
 
+    document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-print-page]')) window.print();
+    });
+
     function afterRender() {
         const flash = readJson('flash');
         if (flash.success) toast(flash.success, 'success');

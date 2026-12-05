@@ -16,6 +16,7 @@ $nav = [
     ]],
     ['label' => 'nav.group_business', 'items' => [
         ['/reports', 'chart-column', 'nav.reports', 'reports.view', false],
+        ['/shifts', 'wallet', 'nav.shifts', 'reports.view', false],
         ['/staff', 'users', 'nav.staff', 'users.manage', false],
         ['/devices', 'tablet', 'nav.devices', 'devices.manage', false],
         ['/settings', 'settings', 'nav.settings', 'settings.manage', false],

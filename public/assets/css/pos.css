@@ -76,3 +76,13 @@
     .pos__jump { position: sticky; bottom: 12px; z-index: 15; margin: 0 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px; background: var(--text); color: #fff; font-weight: 700; box-shadow: var(--shadow-lg); }
 }
 
+
+/* Shift status in the toolbar, and the gate shown while the register has no open shift */
+.pos__shift { min-height: 48px; border-radius: 12px; gap: 8px; white-space: nowrap; }
+.pos-gate { position: fixed; inset: var(--topbar) 0 0 var(--sidebar); z-index: 40; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.pos-gate__card { width: min(420px, 100%); display: grid; justify-items: center; gap: 12px; padding: 32px 24px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.pos-gate__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
+.pos-gate__card h2 { font-size: 18px; }
+.pos-gate__card p { color: var(--text-3); margin-bottom: 8px; }
+[dir="rtl"] .pos-gate { inset: var(--topbar) var(--sidebar) 0 0; }
+@media (max-width: 900px) { .pos-gate, [dir="rtl"] .pos-gate { inset: var(--topbar) 0 0 0; } }

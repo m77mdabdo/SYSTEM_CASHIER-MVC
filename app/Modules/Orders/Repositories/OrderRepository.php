@@ -44,13 +44,13 @@ final class OrderRepository implements OrderRepositoryInterface
         $tenantId = $this->tenant->id();
         $orderId = $this->db->insert(
             'INSERT INTO orders (restaurant_id, business_date, number, type, dining_table_id, status, payment_method,
-                subtotal_minor, tax_minor, total_minor, paid_minor, change_minor, tax_rate_bps, note, idempotency_key, cashier_id, placed_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                subtotal_minor, tax_minor, total_minor, paid_minor, change_minor, tax_rate_bps, note, idempotency_key, cashier_id, shift_id, placed_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 $tenantId, $order['business_date'], $order['number'], $order['type'], $order['dining_table_id'],
                 OrderStatus::Pending->value, $order['payment_method'], $order['subtotal_minor'], $order['tax_minor'],
                 $order['total_minor'], $order['paid_minor'], $order['change_minor'], $order['tax_rate_bps'],
-                $order['note'], $order['idempotency_key'], $order['cashier_id'], $order['placed_at'],
+                $order['note'], $order['idempotency_key'], $order['cashier_id'], $order['shift_id'] ?? null, $order['placed_at'],
             ],
         );
 
