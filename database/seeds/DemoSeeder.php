@@ -177,14 +177,31 @@ final class DemoSeeder
                     'idempotency_key' => Str::uuid(),
                     'type' => $dineIn ? 'dine_in' : 'takeaway',
                     'dining_table_id' => $dineIn ? $tableIds[array_rand($tableIds)] : null,
-                    'payment_method' => $card ? 'card' : 'cash',
-                    'paid_minor' => null,
+                    'payments' => [['method' => $card ? 'card' : 'cash', 'amount_minor' => null]],
                     'items' => $lines,
                 ])['order'];
                 $count++;
 
                 $this->progress($orders, $order->id, $daysAgo === 0 ? $perDay - $i : 99, $clock);
             }
+        }
+
+        // A few tables still eating, and a pickup waiting to pay: what the floor looks like mid-service.
+        foreach ([[1, 35, 4], [4, 18, 2], [6, 6, 5], [null, 3, null]] as [$table, $minutesAgo, $guests]) {
+            $clock->set((new DateTimeImmutable('now'))->modify("-{$minutesAgo} minutes"));
+            $lines = [];
+            foreach ((array) array_rand(array_flip($itemIds), $table === null ? 2 : 4) as $itemId) {
+                $lines[] = ['id' => (int) $itemId, 'qty' => 1];
+            }
+            $orders->place($cashier, [
+                'idempotency_key' => Str::uuid(),
+                'type' => $table === null ? 'takeaway' : 'dine_in',
+                'dining_table_id' => $table === null ? null : $tableIds[$table],
+                'guests' => $guests,
+                'customer_name' => $table === null ? 'أبو فيصل' : null,
+                'items' => $lines,
+            ]);
+            $count++;
         }
 
         $this->container->instance(Clock::class, $realClock);
