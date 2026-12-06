@@ -35,6 +35,7 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains   (HTTPS only)
 | `pos.use` | ✅ | ✅ | ✅ | |
 | `orders.view` | ✅ | ✅ | ✅ | |
 | `orders.cancel` | ✅ | ✅ | | |
+| `orders.discount` | ✅ | ✅ | | |
 | `kitchen.view` | ✅ | ✅ | ✅ | ✅ |
 | `kitchen.update` | ✅ | ✅ | | ✅ |
 | `catalog.manage` | ✅ | ✅ | | |

@@ -50,7 +50,7 @@
                         <td><?= e(__('orders.type_' . $order->type->value)) ?><?= $order->tableName ? ' · <span class="muted">' . e($order->tableName) . '</span>' : '' ?></td>
                         <td class="num"><?= e($order->itemCount()) ?></td>
                         <td class="num cell-title"><?= e(money($order->totalMinor)) ?></td>
-                        <td class="secondary"><?= e(__('orders.payment_' . $order->paymentMethod->value)) ?></td>
+                        <td class="secondary"><?= $order->isPaid ? e(__('orders.payment_' . ($order->paymentMethod?->value ?? 'cash'))) : '<span class="badge badge--warn">' . e(__('orders.unpaid')) . '</span>' ?></td>
                         <td><?= $this->partial('orders/partials/status', ['status' => $order->status]) ?></td>
                         <td class="muted"><?= e($order->cashierName ?? __('common.none')) ?></td>
                         <td class="actions">

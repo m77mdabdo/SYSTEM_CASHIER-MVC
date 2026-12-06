@@ -38,10 +38,10 @@ final class SalesReportRepository
                 COALESCE(SUM(IF(status <> 'cancelled', subtotal_minor, 0)), 0) AS net,
                 SUM(status = 'cancelled') AS cancelled,
                 COALESCE(SUM(IF(status = 'cancelled', total_minor, 0)), 0) AS cancelled_amount,
-                COALESCE(SUM(IF(status <> 'cancelled' AND payment_method = 'cash', total_minor, 0)), 0) AS cash,
-                COALESCE(SUM(IF(status <> 'cancelled' AND payment_method = 'card', total_minor, 0)), 0) AS card
+                COALESCE(SUM(IF(status <> 'cancelled', cash_minor, 0)), 0) AS cash,
+                COALESCE(SUM(IF(status <> 'cancelled', card_minor, 0)), 0) AS card
              FROM orders
-             WHERE restaurant_id = ? AND business_date BETWEEN ? AND ?{$until}",
+             WHERE restaurant_id = ? AND business_date BETWEEN ? AND ? AND payment_status = 'paid'{$until}",
             $bindings,
             true,
         )[0] ?? [];
@@ -58,7 +58,7 @@ final class SalesReportRepository
         $rows = $this->db->select(
             "SELECT business_date AS day, COUNT(*) AS orders, SUM(total_minor) AS gross
              FROM orders
-             WHERE restaurant_id = ? AND business_date BETWEEN ? AND ? AND status <> 'cancelled'
+             WHERE restaurant_id = ? AND business_date BETWEEN ? AND ? AND status <> 'cancelled' AND payment_status = 'paid'
              GROUP BY business_date ORDER BY business_date",
             [$this->tenant->id(), $from, $to],
             true,
@@ -81,7 +81,7 @@ final class SalesReportRepository
         $rows = $this->db->select(
             "SELECT HOUR(CONVERT_TZ(placed_at, '+00:00', ?)) AS hour, COUNT(*) AS orders, SUM(total_minor) AS gross
              FROM orders
-             WHERE restaurant_id = ? AND business_date BETWEEN ? AND ? AND status <> 'cancelled'
+             WHERE restaurant_id = ? AND business_date BETWEEN ? AND ? AND status <> 'cancelled' AND payment_status = 'paid'
              GROUP BY hour ORDER BY hour",
             [$utcOffset, $this->tenant->id(), $from, $to],
             true,
@@ -103,6 +103,7 @@ final class SalesReportRepository
              FROM order_items i
              JOIN orders o ON o.id = i.order_id
              WHERE o.restaurant_id = ? AND o.business_date BETWEEN ? AND ? AND o.status <> 'cancelled'
+               AND o.payment_status = 'paid' AND i.voided_at IS NULL
              GROUP BY i.name
              ORDER BY quantity DESC, gross DESC
              LIMIT ?",
@@ -119,7 +120,7 @@ final class SalesReportRepository
         $rows = $this->db->select(
             "SELECT COALESCE(u.name, '—') AS name, COUNT(*) AS orders, SUM(o.total_minor) AS gross
              FROM orders o LEFT JOIN users u ON u.id = o.cashier_id
-             WHERE o.restaurant_id = ? AND o.business_date BETWEEN ? AND ? AND o.status <> 'cancelled'
+             WHERE o.restaurant_id = ? AND o.business_date BETWEEN ? AND ? AND o.status <> 'cancelled' AND o.payment_status = 'paid'
              GROUP BY o.cashier_id, u.name ORDER BY gross DESC",
             [$this->tenant->id(), $from, $to],
             true,

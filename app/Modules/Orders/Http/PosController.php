@@ -56,24 +56,24 @@ final class PosController
         ]));
     }
 
-    /** POST /pos/orders — JSON in, JSON out (see docs/04-flows.md §3). */
+    /**
+     * POST /pos/orders — JSON in, JSON out (see docs/04-flows.md §3).
+     * Send "payments" to pay now, or nothing to open a ticket paid later.
+     * The older single-tender form ("payment_method" + "paid") still works.
+     */
     public function store(Request $request): JsonResponse
     {
-        $input = $this->validator->validate($request->all(), [
+        $input = $this->validator->validate($request->all(), self::ITEM_RULES + self::PAYMENT_RULES + [
             'idempotency_key' => 'required|uuid',
             'type' => 'required|in:dine_in,takeaway',
             'dining_table_id' => 'nullable|integer',
-            'payment_method' => 'required|in:cash,card',
+            'payment_method' => 'nullable|in:cash,card',
             'paid' => 'nullable|money',
             'note' => 'nullable|string|max:255',
-            'items' => 'required|array|between:1,100',
-            'items.*.id' => 'required|integer|min:1',
-            'items.*.qty' => 'required|integer|between:1,999',
-            'items.*.note' => 'nullable|string|max:120',
-            'items.*.modifiers' => 'nullable|array|max:30',
-            'items.*.modifiers.*' => 'integer|min:1',
+            'customer_name' => 'nullable|string|max:80',
+            'guests' => 'nullable|integer|between:1,99',
         ]);
-        $input['paid_minor'] = isset($input['paid']) ? Money::parse((string) $input['paid']) : null;
+        $input['payments'] = self::tenders($input);
 
         // A retry after the shift closed must still get its order back, not an error.
         $existing = $this->orders->alreadyPlaced($input['idempotency_key']);
@@ -87,13 +87,76 @@ final class PosController
         return new JsonResponse(self::present($result['order']), $result['created'] ? 201 : 200);
     }
 
-    /** @return array<string, mixed> */
+    public const ITEM_RULES = [
+        'items' => 'required|array|between:1,100',
+        'items.*.id' => 'required|integer|min:1',
+        'items.*.qty' => 'required|integer|between:1,999',
+        'items.*.note' => 'nullable|string|max:120',
+        'items.*.modifiers' => 'nullable|array|max:30',
+        'items.*.modifiers.*' => 'integer|min:1',
+    ];
+
+    public const PAYMENT_RULES = [
+        'payments' => 'nullable|array|max:6',
+        'payments.*.method' => 'required|in:cash,card',
+        'payments.*.amount' => 'nullable|money',
+    ];
+
+    /**
+     * @param array<string, mixed> $input
+     * @return list<array{method: string, amount_minor: ?int}>|null null = not paying now
+     */
+    public static function tenders(array $input): ?array
+    {
+        if (! empty($input['payment_method'])) {
+            $cash = $input['payment_method'] === 'cash' && isset($input['paid']) ? Money::parse((string) $input['paid']) : null;
+
+            return [['method' => (string) $input['payment_method'], 'amount_minor' => $cash]];
+        }
+        if (! isset($input['payments']) || ! is_array($input['payments']) || $input['payments'] === []) {
+            return null;
+        }
+
+        return array_values(array_map(static fn (array $p): array => [
+            'method' => (string) $p['method'],
+            'amount_minor' => isset($p['amount']) && $p['amount'] !== '' ? Money::parse((string) $p['amount']) : null,
+        ], $input['payments']));
+    }
+
+    /** @return array<string, mixed> the whole ticket, as the POS shows it */
     public static function present(Order $order): array
     {
         return [
             'id' => $order->id,
             'number' => $order->displayNumber(),
+            'version' => $order->version,
             'status' => $order->status->value,
+            'is_paid' => $order->isPaid,
+            'type' => $order->type->value,
+            'table_id' => $order->diningTableId,
+            'table' => $order->tableName,
+            'customer_name' => $order->customerName,
+            'guests' => $order->guests,
+            'note' => $order->note,
+            'placed_at' => str_replace(' ', 'T', $order->placedAt) . 'Z',
+            'items' => array_map(static fn (array $i): array => [
+                'id' => $i['id'],
+                'menu_item_id' => $i['menu_item_id'],
+                'name' => $i['name'],
+                'qty' => $i['quantity'],
+                'unit_minor' => $i['unit_price_minor'],
+                'total_minor' => $i['line_total_minor'],
+                'note' => $i['note'],
+                'modifiers' => array_map(static fn (array $m): string => $m['name'], $i['modifiers']),
+                'round' => $i['round'],
+                'voided' => $i['voided'],
+            ], $order->items),
+            'items_total_minor' => $order->itemsTotalMinor,
+            'discount_minor' => $order->discountMinor,
+            'discount_type' => $order->discountType,
+            'discount_value' => $order->discountValue,
+            'subtotal_minor' => $order->subtotalMinor,
+            'tax_minor' => $order->taxMinor,
             'total_minor' => $order->totalMinor,
             'paid_minor' => $order->paidMinor,
             'change_minor' => $order->changeMinor,

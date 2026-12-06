@@ -9,13 +9,9 @@ use App\Core\Exceptions\DomainException;
 use App\Core\Exceptions\NotFoundException;
 use App\Core\Support\Clock;
 use App\Modules\Audit\Services\AuditLogger;
-use App\Modules\Catalog\Domain\ModifierGroup;
-use App\Modules\Catalog\Repositories\MenuItemRepository;
-use App\Modules\Catalog\Repositories\ModifierRepository;
 use App\Modules\Orders\Domain\Order;
 use App\Modules\Orders\Domain\OrderStatus;
 use App\Modules\Orders\Domain\OrderType;
-use App\Modules\Orders\Domain\PaymentMethod;
 use App\Modules\Orders\Repositories\OrderRepositoryInterface;
 use App\Modules\Tables\Repositories\DiningTableRepository;
 use App\Modules\Tenancy\Domain\Restaurant;
@@ -32,12 +28,11 @@ final class OrderService
     public function __construct(
         private Connection $db,
         private OrderRepositoryInterface $orders,
-        private MenuItemRepository $menu,
-        private ModifierRepository $modifiers,
         private DiningTableRepository $tables,
         private RestaurantRepository $restaurants,
         private TenantContext $tenant,
-        private PriceCalculator $calculator,
+        private LinePricer $pricer,
+        private PaymentSettler $settler,
         private OrderNumberGenerator $numbers,
         private AuditLogger $audit,
         private Clock $clock,
@@ -51,14 +46,18 @@ final class OrderService
     }
 
     /**
+     * Place an order. With tenders it is paid now (counter sale); without, it
+     * goes to the kitchen as an open ticket and is paid later (table service).
+     *
      * @param array{
      *     idempotency_key: string,
      *     type: string,
      *     dining_table_id?: ?int,
-     *     payment_method: string,
-     *     paid_minor?: ?int,
      *     note?: ?string,
+     *     customer_name?: ?string,
+     *     guests?: ?int,
      *     shift_id?: ?int,
+     *     payments?: ?list<array{method: string, amount_minor: ?int}>,
      *     items: list<array{id: int, qty: int, note?: ?string, modifiers?: list<int>}>
      * } $command
      * @return array{order: Order, created: bool}
@@ -72,11 +71,10 @@ final class OrderService
         }
 
         $type = OrderType::from($command['type']);
-        $method = PaymentMethod::from($command['payment_method']);
         $restaurant = $this->tenant->restaurant();
 
         try {
-            $order = $this->placeInTransaction($cashier, $command, $type, $method, $restaurant);
+            $order = $this->placeInTransaction($cashier, $command, $type, $restaurant);
         } catch (\PDOException $e) {
             // Two identical requests raced past the check above: the unique key let one win.
             $winner = $e->getCode() === '23000' ? $this->orders->findByIdempotencyKey($command['idempotency_key']) : null;
@@ -91,36 +89,41 @@ final class OrderService
     }
 
     /** @param array<string, mixed> $command */
-    private function placeInTransaction(User $cashier, array $command, OrderType $type, PaymentMethod $method, Restaurant $restaurant): Order
+    private function placeInTransaction(User $cashier, array $command, OrderType $type, Restaurant $restaurant): Order
     {
-        return $this->db->transaction(function () use ($cashier, $command, $type, $method, $restaurant): Order {
-            $lines = $this->priceLines($command['items']);
-            $totals = $this->calculator->calculate($lines, $restaurant->taxRateBps, $restaurant->pricesIncludeTax);
-
+        return $this->db->transaction(function () use ($cashier, $command, $type, $restaurant): Order {
+            $lines = $this->pricer->price($command['items']);
+            $priced = $this->pricer->totals(array_sum(array_column($lines, 'line_total_minor')), null, null, $restaurant);
+            $totals = $priced['totals'];
             $tableId = $this->resolveTable($type, $command['dining_table_id'] ?? null);
-            [$paid, $change] = $this->settle($method, $totals->total, $command['paid_minor'] ?? null);
 
             $now = $this->clock->now();
+            $at = $now->format('Y-m-d H:i:s');
             $businessDate = $restaurant->businessDate($now);
+            $payment = isset($command['payments']) ? $this->settler->settle($totals->total, $command['payments']) : null;
 
             $id = $this->orders->insert([
                 'business_date' => $businessDate,
                 'number' => $this->numbers->next($restaurant->id, $businessDate),
                 'type' => $type->value,
                 'dining_table_id' => $tableId,
-                'payment_method' => $method->value,
+                'payment_status' => $payment !== null ? 'paid' : 'unpaid',
+                'items_total_minor' => $priced['items_total'],
                 'subtotal_minor' => $totals->subtotal,
                 'tax_minor' => $totals->tax,
                 'total_minor' => $totals->total,
-                'paid_minor' => $paid,
-                'change_minor' => $change,
                 'tax_rate_bps' => $totals->taxRateBps,
                 'note' => $command['note'] ?? null,
+                'customer_name' => $command['customer_name'] ?? null,
+                'guests' => $command['guests'] ?? null,
                 'idempotency_key' => $command['idempotency_key'],
                 'cashier_id' => $cashier->id,
+                'placed_at' => $at,
+            ] + ($payment === null ? [] : $payment + [
                 'shift_id' => $command['shift_id'] ?? null,
-                'placed_at' => $now->format('Y-m-d H:i:s'),
-            ], $lines);
+                'paid_at' => $at,
+                'paid_by' => $cashier->id,
+            ]), $lines);
 
             $this->restaurants->bumpKitchenVersion($restaurant->id);
 
@@ -172,87 +175,6 @@ final class OrderService
         return $this->orders->find($order->id) ?? throw new NotFoundException();
     }
 
-    /**
-     * Merge duplicate lines, load prices from the database and build snapshots.
-     * Modifiers are checked against the groups offered on each item and their
-     * min/max rules; their prices come from the database like the item's.
-     *
-     * @param list<array{id: int, qty: int, note?: ?string, modifiers?: list<int>}> $requested
-     * @return list<array{menu_item_id: int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string, modifiers: list<array{group: string, name: string, price_minor: int}>, station_id: ?int}>
-     */
-    private function priceLines(array $requested): array
-    {
-        $merged = [];
-        foreach ($requested as $line) {
-            $note = isset($line['note']) && $line['note'] !== '' ? (string) $line['note'] : null;
-            $modifiers = array_values(array_unique(array_map('intval', $line['modifiers'] ?? [])));
-            sort($modifiers);
-            $key = $line['id'] . '|' . implode(',', $modifiers) . '|' . $note;
-            $merged[$key] = ['id' => $line['id'], 'qty' => ($merged[$key]['qty'] ?? 0) + $line['qty'], 'note' => $note, 'modifiers' => $modifiers];
-        }
-
-        $itemIds = array_values(array_unique(array_column($merged, 'id')));
-        $items = $this->menu->findSellable($itemIds);
-        $offered = $this->modifiers->forItems($itemIds);
-
-        $lines = [];
-        foreach ($merged as $line) {
-            $item = $items[$line['id']] ?? throw new DomainException('orders.item_unavailable', [], 'items');
-            if ($line['qty'] > 999) {
-                throw new DomainException('orders.quantity_too_large', [], 'items');
-            }
-            $chosen = $this->chooseModifiers($item->name, $offered['byItem'][$item->id] ?? [], $offered['groups'], $line['modifiers']);
-            $unit = $item->priceMinor + array_sum(array_column($chosen, 'price_minor'));
-            $lines[] = [
-                'menu_item_id' => $item->id,
-                'name' => $item->name,
-                'unit_price_minor' => $unit,
-                'quantity' => $line['qty'],
-                'line_total_minor' => $unit * $line['qty'],
-                'note' => $line['note'],
-                'modifiers' => $chosen,
-                'station_id' => $item->stationId,
-            ];
-        }
-
-        return $lines;
-    }
-
-    /**
-     * @param list<int>                 $groupIds groups offered on the item
-     * @param array<int, ModifierGroup> $groups
-     * @param list<int>                 $modifierIds
-     * @return list<array{group: string, name: string, price_minor: int}>
-     */
-    private function chooseModifiers(string $itemName, array $groupIds, array $groups, array $modifierIds): array
-    {
-        $chosen = [];
-        $remaining = array_flip($modifierIds);
-        foreach ($groupIds as $groupId) {
-            $group = $groups[$groupId] ?? null;
-            if ($group === null) {
-                continue;
-            }
-            $picked = 0;
-            foreach ($group->available() as $modifier) {
-                if (isset($remaining[$modifier->id])) {
-                    unset($remaining[$modifier->id]);
-                    $picked++;
-                    $chosen[] = ['group' => $group->name, 'name' => $modifier->name, 'price_minor' => $modifier->priceMinor];
-                }
-            }
-            if ($picked < $group->minSelect || $picked > $group->maxSelect) {
-                throw new DomainException('orders.modifier_rule', ['item' => $itemName, 'group' => $group->name], 'items');
-            }
-        }
-        if ($remaining !== []) {
-            // An option that is not offered on this item, sold out, or from another restaurant.
-            throw new DomainException('orders.modifier_unavailable', ['item' => $itemName], 'items');
-        }
-
-        return $chosen;
-    }
-
     private function resolveTable(OrderType $type, ?int $tableId): ?int
     {
         if (! $type->needsTable()) {
@@ -263,24 +185,5 @@ final class OrderService
         }
 
         return $tableId;
-    }
-
-    /** @return array{0: int, 1: int} [paid, change] */
-    private function settle(PaymentMethod $method, int $total, ?int $tendered): array
-    {
-        if (! $method->allowsChange()) {
-            return [$total, 0];
-        }
-
-        $tendered ??= $total;
-        if ($tendered < $total) {
-            throw new DomainException('orders.insufficient_cash', [], 'paid');
-        }
-        if ($tendered - $total > 100_000) {
-            // More than 1,000 change on one order is almost certainly a typo.
-            throw new DomainException('orders.cash_too_high', [], 'paid');
-        }
-
-        return [$tendered, $tendered - $total];
     }
 }

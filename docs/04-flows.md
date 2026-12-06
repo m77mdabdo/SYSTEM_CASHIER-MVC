@@ -174,3 +174,18 @@ sequenceDiagram
 - Cancelled orders are refunded, so they count as neither cash nor card sales.
 - A retried order request returns the original order even if the shift has
   closed since, so a network retry never fails or charges twice.
+
+## 8. Open tickets (table service)
+
+1. `POST /pos/orders` without `payments` opens an unpaid ticket and sends round 1 to the kitchen.
+2. `POST /pos/tickets/{id}/items {version, items}` adds a round; if the kitchen had finished, the ticket goes back to *pending*.
+3. `POST /pos/tickets/{id}/lines/{lineId}/void` and `/discount` need `orders.cancel` / `orders.discount`,
+   or a colleague who has it typing their PIN (`approval: {user_id, pin}`, throttled, audited with both names).
+4. `POST /pos/tickets/{id}/pay {version, payments: [{method, amount}]}` settles: card pays an exact amount,
+   cash covers the rest with change. `cash_minor` / `card_minor` record what each tender paid, which is what
+   shifts and reports add up.
+
+Every change sends the `version` the device saw; a stale version gets **409** and the POS reloads the ticket,
+so two tablets serving the same table never overwrite each other. A discount (percent or amount) comes off the
+items total before VAT is computed once on the rest. Only a paid ticket is a tax invoice: a bill printed before
+payment has no ZATCA QR.

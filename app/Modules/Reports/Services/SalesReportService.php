@@ -61,7 +61,7 @@ final class SalesReportService
                 $this->local((string) $row['placed_at']),
                 $translate('orders.type_' . $row['type']),
                 $row['table_name'] ?? '',
-                $translate('orders.payment_' . $row['payment_method']),
+                $translate('orders.payment_' . ($row['payment_method'] ?? 'unpaid')),
                 $translate('orders.status_' . $row['status']),
                 Money::toDecimal((int) $row['subtotal_minor']),
                 Money::toDecimal((int) $row['tax_minor']),
