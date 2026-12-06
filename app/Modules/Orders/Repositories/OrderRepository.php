@@ -41,38 +41,81 @@ final class OrderRepository implements OrderRepositoryInterface
 
     public function insert(array $order, array $items): int
     {
-        $tenantId = $this->tenant->id();
+        $columns = [
+            'restaurant_id' => $this->tenant->id(),
+            'status' => OrderStatus::Pending->value,
+            'payment_status' => $order['payment_status'] ?? 'paid',
+        ];
+        foreach ([
+            'business_date', 'number', 'type', 'dining_table_id', 'payment_method', 'items_total_minor', 'subtotal_minor',
+            'tax_minor', 'total_minor', 'paid_minor', 'change_minor', 'cash_minor', 'card_minor', 'tax_rate_bps', 'note',
+            'customer_name', 'guests', 'idempotency_key', 'cashier_id', 'shift_id', 'placed_at', 'paid_at', 'paid_by',
+        ] as $column) {
+            $columns[$column] = $order[$column] ?? null;
+        }
+        foreach (['items_total_minor', 'paid_minor', 'change_minor', 'cash_minor', 'card_minor'] as $amount) {
+            $columns[$amount] ??= 0;
+        }
         $orderId = $this->db->insert(
-            'INSERT INTO orders (restaurant_id, business_date, number, type, dining_table_id, status, payment_method,
-                subtotal_minor, tax_minor, total_minor, paid_minor, change_minor, tax_rate_bps, note, idempotency_key, cashier_id, shift_id, placed_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [
-                $tenantId, $order['business_date'], $order['number'], $order['type'], $order['dining_table_id'],
-                OrderStatus::Pending->value, $order['payment_method'], $order['subtotal_minor'], $order['tax_minor'],
-                $order['total_minor'], $order['paid_minor'], $order['change_minor'], $order['tax_rate_bps'],
-                $order['note'], $order['idempotency_key'], $order['cashier_id'], $order['shift_id'] ?? null, $order['placed_at'],
-            ],
+            'INSERT INTO orders (' . implode(', ', array_keys($columns)) . ') VALUES (' . Connection::placeholders(count($columns)) . ')',
+            array_values($columns),
         );
 
+        $this->addLines($orderId, $items, 1);
+
+        return $orderId;
+    }
+
+    public function addLines(int $orderId, array $items, int $round): void
+    {
         // One multi-row INSERT for all lines.
         $values = [];
         $bindings = [];
         foreach ($items as $item) {
-            $values[] = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+            $values[] = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
             array_push(
-                $bindings, $tenantId, $orderId, $item['menu_item_id'], $item['name'], $item['unit_price_minor'], $item['quantity'],
+                $bindings, $this->tenant->id(), $orderId, $item['menu_item_id'], $item['name'], $item['unit_price_minor'], $item['quantity'],
                 $item['line_total_minor'], $item['note'],
                 ($item['modifiers'] ?? []) === [] ? null : json_encode($item['modifiers'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 $item['station_id'] ?? null,
+                $round,
             );
         }
         $this->db->execute(
-            'INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name, unit_price_minor, quantity, line_total_minor, note, modifiers, station_id) VALUES '
+            'INSERT INTO order_items (restaurant_id, order_id, menu_item_id, name, unit_price_minor, quantity, line_total_minor, note, modifiers, station_id, round) VALUES '
             . implode(', ', $values),
             $bindings,
         );
+    }
 
-        return $orderId;
+    public function voidLine(int $orderId, int $lineId, int $by, string $reason, string $at): bool
+    {
+        return $this->db->execute(
+            'UPDATE order_items SET voided_at = ?, voided_by = ?, void_reason = ?
+             WHERE id = ? AND order_id = ? AND restaurant_id = ? AND voided_at IS NULL',
+            [$at, $by, $reason, $lineId, $orderId, $this->tenant->id()],
+        ) === 1;
+    }
+
+    public function updateIfVersion(int $id, int $version, array $columns): bool
+    {
+        $sets = implode(', ', array_map(static fn (string $c): string => "{$c} = ?", array_keys($columns)));
+
+        return $this->db->execute(
+            "UPDATE orders SET {$sets}, version = version + 1 WHERE id = ? AND restaurant_id = ? AND version = ?",
+            [...array_values($columns), $id, $this->tenant->id(), $version],
+        ) === 1;
+    }
+
+    public function unpaid(): array
+    {
+        $rows = $this->db->select(
+            self::SELECT . " WHERE o.restaurant_id = ? AND o.payment_status = 'unpaid' AND o.status <> 'cancelled'
+             ORDER BY o.placed_at, o.id LIMIT 300",
+            [$this->tenant->id()],
+        );
+
+        return $this->hydrate($rows);
     }
 
     public function updateStatus(int $id, OrderStatus $status, string $at, ?int $cancelledBy = null, ?string $reason = null): void

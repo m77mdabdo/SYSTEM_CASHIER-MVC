@@ -79,7 +79,8 @@ final class KitchenFeed
                 'note' => $i['note'],
                 'modifiers' => array_map(static fn (array $m): string => $m['name'], $i['modifiers']),
                 'station_id' => $i['station_id'],
-            ], $order->items),
+                'round' => $i['round'],
+            ], $order->liveItems()),
         ];
     }
 }

@@ -26,8 +26,8 @@
             <thead><tr><th><?= e(__('catalog.item')) ?></th><th class="num"><?= e(__('orders.qty')) ?></th><th class="num"><?= e(__('orders.price')) ?></th><th class="num"><?= e(__('orders.amount')) ?></th></tr></thead>
             <tbody>
             <?php foreach ($order->items as $item): ?>
-                <tr>
-                    <td><span class="cell-title"><?= e($item['name']) ?></span><?php if ($item['modifiers'] !== []): ?><br><span class="cell-sub"><?= e(implode(' · ', array_map(static fn ($m) => $m['name'] . ($m['price_minor'] > 0 ? ' +' . money($m['price_minor'], false) : ''), $item['modifiers']))) ?></span><?php endif ?><?php if ($item['note']): ?><br><span class="cell-sub"><?= e($item['note']) ?></span><?php endif ?></td>
+                <tr class="<?= $item['voided'] ? 'is-voided' : '' ?>">
+                    <td><span class="cell-title"><?= e($item['name']) ?></span><?php if ($item['modifiers'] !== []): ?><br><span class="cell-sub"><?= e(implode(' · ', array_map(static fn ($m) => $m['name'] . ($m['price_minor'] > 0 ? ' +' . money($m['price_minor'], false) : ''), $item['modifiers']))) ?></span><?php endif ?><?php if ($item['note']): ?><br><span class="cell-sub"><?= e($item['note']) ?></span><?php endif ?><?php if ($item['voided']): ?><br><span class="badge badge--danger"><?= e(__('orders.voided')) ?></span> <span class="cell-sub"><?= e((string) $item['void_reason']) ?></span><?php endif ?></td>
                     <td class="num"><?= e($item['quantity']) ?></td>
                     <td class="num"><?= e(money($item['unit_price_minor'], false)) ?></td>
                     <td class="num cell-title"><?= e(money($item['line_total_minor'], false)) ?></td>
@@ -37,11 +37,20 @@
         </table>
         <div class="card__foot">
             <dl class="dl">
+                <?php if ($order->discountMinor > 0): ?>
+                    <dt><?= e(__('orders.items_total')) ?></dt><dd class="num"><?= e(money($order->itemsTotalMinor)) ?></dd>
+                    <dt><?= e(__('orders.discount')) ?><?= $order->discountReason ? ' · ' . e($order->discountReason) : '' ?></dt><dd class="num"><bdi dir="ltr">−<?= e(money($order->discountMinor, false)) ?></bdi></dd>
+                <?php endif ?>
                 <dt><?= e(__('orders.subtotal')) ?></dt><dd class="num"><?= e(money($order->subtotalMinor)) ?></dd>
                 <dt><?= e(__('orders.vat', ['rate' => rtrim(rtrim(number_format($order->taxRateBps / 100, 2), '0'), '.')])) ?></dt><dd class="num"><?= e(money($order->taxMinor)) ?></dd>
                 <dt class="cell-title"><?= e(__('orders.total')) ?></dt><dd class="num cell-title"><?= e(money($order->totalMinor)) ?></dd>
-                <dt><?= e(__('orders.paid')) ?> (<?= e(__('orders.payment_' . $order->paymentMethod->value)) ?>)</dt><dd class="num"><?= e(money($order->paidMinor)) ?></dd>
-                <dt><?= e(__('orders.change')) ?></dt><dd class="num"><?= e(money($order->changeMinor)) ?></dd>
+                <?php if (! $order->isPaid): ?>
+                    <dt><?= e(__('orders.payment')) ?></dt><dd><span class="badge badge--warn"><?= e(__('orders.unpaid')) ?></span></dd>
+                <?php else: ?>
+                    <?php if ($order->cashMinor > 0): ?><dt><?= e(__('orders.payment_cash')) ?></dt><dd class="num"><?= e(money($order->cashMinor + $order->changeMinor)) ?></dd><?php endif ?>
+                    <?php if ($order->cardMinor > 0): ?><dt><?= e(__('orders.payment_card')) ?></dt><dd class="num"><?= e(money($order->cardMinor)) ?></dd><?php endif ?>
+                    <?php if ($order->changeMinor > 0): ?><dt><?= e(__('orders.change')) ?></dt><dd class="num"><?= e(money($order->changeMinor)) ?></dd><?php endif ?>
+                <?php endif ?>
             </dl>
         </div>
     </div>

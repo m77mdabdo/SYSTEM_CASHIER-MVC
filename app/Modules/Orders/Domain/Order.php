@@ -7,7 +7,7 @@ namespace App\Modules\Orders\Domain;
 final class Order
 {
     /**
-     * @param list<array{id: int, menu_item_id: ?int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string, modifiers: list<array{group: string, name: string, price_minor: int}>, station_id: ?int}> $items
+     * @param list<array{id: int, menu_item_id: ?int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string, modifiers: list<array{group: string, name: string, price_minor: int}>, station_id: ?int, round: int, voided: bool, void_reason: ?string}> $items
      */
     public function __construct(
         public readonly int $id,
@@ -17,7 +17,7 @@ final class Order
         public readonly ?int $diningTableId,
         public readonly ?string $tableName,
         public readonly OrderStatus $status,
-        public readonly PaymentMethod $paymentMethod,
+        public readonly ?PaymentMethod $paymentMethod,
         public readonly int $subtotalMinor,
         public readonly int $taxMinor,
         public readonly int $totalMinor,
@@ -34,6 +34,19 @@ final class Order
         public readonly ?string $completedAt,
         public readonly ?string $cancelledAt,
         public readonly array $items = [],
+        public readonly bool $isPaid = true,
+        public readonly int $itemsTotalMinor = 0,
+        public readonly ?string $discountType = null,
+        public readonly ?int $discountValue = null,
+        public readonly int $discountMinor = 0,
+        public readonly ?string $discountReason = null,
+        public readonly int $cashMinor = 0,
+        public readonly int $cardMinor = 0,
+        public readonly ?string $customerName = null,
+        public readonly ?int $guests = null,
+        public readonly int $version = 1,
+        public readonly ?string $paidAt = null,
+        public readonly ?int $shiftId = null,
     ) {
     }
 
@@ -53,7 +66,7 @@ final class Order
             isset($row['dining_table_id']) ? (int) $row['dining_table_id'] : null,
             $nullable('table_name'),
             OrderStatus::from((string) $row['status']),
-            PaymentMethod::from((string) $row['payment_method']),
+            isset($row['payment_method']) ? PaymentMethod::from((string) $row['payment_method']) : null,
             (int) $row['subtotal_minor'],
             (int) $row['tax_minor'],
             (int) $row['total_minor'],
@@ -79,7 +92,23 @@ final class Order
                 'note' => isset($i['note']) ? (string) $i['note'] : null,
                 'modifiers' => self::decodeModifiers($i['modifiers'] ?? null),
                 'station_id' => isset($i['station_id']) ? (int) $i['station_id'] : null,
+                'round' => (int) ($i['round'] ?? 1),
+                'voided' => isset($i['voided_at']),
+                'void_reason' => isset($i['void_reason']) ? (string) $i['void_reason'] : null,
             ], $items),
+            ($row['payment_status'] ?? 'paid') === 'paid',
+            (int) ($row['items_total_minor'] ?? 0),
+            $nullable('discount_type'),
+            isset($row['discount_value']) ? (int) $row['discount_value'] : null,
+            (int) ($row['discount_minor'] ?? 0),
+            $nullable('discount_reason'),
+            (int) ($row['cash_minor'] ?? 0),
+            (int) ($row['card_minor'] ?? 0),
+            $nullable('customer_name'),
+            isset($row['guests']) ? (int) $row['guests'] : null,
+            (int) ($row['version'] ?? 1),
+            $nullable('paid_at'),
+            isset($row['shift_id']) ? (int) $row['shift_id'] : null,
         );
     }
 
@@ -104,8 +133,25 @@ final class Order
         return str_pad((string) $this->number, 3, '0', STR_PAD_LEFT);
     }
 
+    /** @return list<array<string, mixed>> lines that still count (not voided) */
+    public function liveItems(): array
+    {
+        return array_values(array_filter($this->items, static fn (array $i): bool => ! $i['voided']));
+    }
+
     public function itemCount(): int
     {
-        return array_sum(array_column($this->items, 'quantity'));
+        return array_sum(array_column($this->liveItems(), 'quantity'));
+    }
+
+    /** Unpaid and not cancelled: items can still be added, voided or discounted. */
+    public function isEditable(): bool
+    {
+        return ! $this->isPaid && $this->status !== OrderStatus::Cancelled;
+    }
+
+    public function nextRound(): int
+    {
+        return $this->items === [] ? 1 : max(array_column($this->items, 'round')) + 1;
     }
 }

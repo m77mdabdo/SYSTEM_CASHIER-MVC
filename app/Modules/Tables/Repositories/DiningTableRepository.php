@@ -21,7 +21,7 @@ final class DiningTableRepository
             "SELECT t.*, (
                 SELECT COUNT(*) FROM orders o
                 WHERE o.restaurant_id = t.restaurant_id AND o.dining_table_id = t.id
-                  AND o.status IN ('pending', 'preparing', 'ready')
+                  AND o.status <> 'cancelled' AND (o.payment_status = 'unpaid' OR o.status IN ('pending', 'preparing', 'ready'))
              ) AS open_orders
              FROM dining_tables t
              WHERE t.restaurant_id = ?" . ($activeOnly ? ' AND t.is_active = 1' : '') . '
@@ -80,7 +80,7 @@ final class DiningTableRepository
     public function openOrders(int $id): int
     {
         return (int) $this->db->scalar(
-            "SELECT COUNT(*) FROM orders WHERE restaurant_id = ? AND dining_table_id = ? AND status IN ('pending', 'preparing', 'ready')",
+            "SELECT COUNT(*) FROM orders WHERE restaurant_id = ? AND dining_table_id = ? AND status <> 'cancelled' AND (payment_status = 'unpaid' OR status IN ('pending', 'preparing', 'ready'))",
             [$this->tenant->id(), $id],
         );
     }

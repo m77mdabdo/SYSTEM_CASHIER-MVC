@@ -19,6 +19,7 @@ final class RolePermissionTest extends TestCase
             Permission::POS_USE => [true, true, true, false],
             Permission::ORDERS_VIEW => [true, true, true, false],
             Permission::ORDERS_CANCEL => [true, true, false, false],
+            Permission::ORDERS_DISCOUNT => [true, true, false, false],
             Permission::KITCHEN_VIEW => [true, true, true, true],
             Permission::KITCHEN_UPDATE => [true, true, false, true],
             Permission::CATALOG_MANAGE => [true, true, false, false],

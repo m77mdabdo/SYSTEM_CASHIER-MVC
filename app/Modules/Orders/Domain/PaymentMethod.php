@@ -8,6 +8,7 @@ enum PaymentMethod: string
 {
     case Cash = 'cash';
     case Card = 'card';
+    case Mixed = 'mixed';
 
     /** Cash may be over-tendered (change is returned); card is always the exact total. */
     public function allowsChange(): bool

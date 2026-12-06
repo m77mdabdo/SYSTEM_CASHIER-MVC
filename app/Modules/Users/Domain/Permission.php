@@ -11,6 +11,7 @@ final class Permission
     public const POS_USE = 'pos.use';
     public const ORDERS_VIEW = 'orders.view';
     public const ORDERS_CANCEL = 'orders.cancel';
+    public const ORDERS_DISCOUNT = 'orders.discount';
     public const KITCHEN_VIEW = 'kitchen.view';
     public const KITCHEN_UPDATE = 'kitchen.update';
     public const CATALOG_MANAGE = 'catalog.manage';

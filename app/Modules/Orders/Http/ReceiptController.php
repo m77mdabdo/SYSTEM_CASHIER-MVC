@@ -29,11 +29,12 @@ final class ReceiptController
         $restaurant = $this->tenant->restaurant();
 
         $qr = null;
-        if ($restaurant->vatNumber !== null) {
+        // Only a paid order is a tax invoice; an open table gets a bill without the QR.
+        if ($restaurant->vatNumber !== null && $order->isPaid) {
             $qr = $this->qr->svgDataUri($this->qr->payload(
                 $restaurant->name,
                 $restaurant->vatNumber,
-                new DateTimeImmutable($order->placedAt, new DateTimeZone('UTC')),
+                new DateTimeImmutable($order->paidAt ?? $order->placedAt, new DateTimeZone('UTC')),
                 $order->totalMinor,
                 $order->taxMinor,
             ));
