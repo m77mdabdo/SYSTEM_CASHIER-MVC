@@ -1,116 +1,150 @@
 <?php
-$this->extend('layouts/app');
+/**
+ * @var \App\Modules\Tenancy\Domain\Restaurant $restaurant
+ * @var list<\App\Modules\Catalog\Domain\Category> $categories
+ * @var list<\App\Modules\Catalog\Domain\MenuItem> $items
+ * @var list<\App\Modules\Catalog\Domain\ModifierGroup> $modifierGroups
+ * @var array<int, list<int>> $itemGroups
+ * @var list<\App\Modules\Tables\Domain\DiningTable> $tables
+ * @var \App\Modules\Terminals\Domain\Device|null $device
+ * @var \App\Modules\Shifts\Domain\Shift|null $shift
+ */
+$this->extend('layouts/pos');
 $currency = __('currency.' . $restaurant->currency);
+$categoryHue = [];
+foreach ($categories as $i => $category) {
+    $categoryHue[$category->id] = $i % 8;
+}
 $data = [
-    'categories' => array_map(static fn ($c) => ['id' => $c->id, 'name' => $c->name], $categories),
-    'items' => array_map(static fn ($i) => ['id' => $i->id, 'category_id' => $i->categoryId, 'name' => $i->name, 'sku' => $i->sku, 'price' => $i->priceMinor, 'groups' => $itemGroups[$i->id] ?? []], $items),
+    'categories' => array_map(static fn ($c) => ['id' => $c->id, 'name' => $c->name, 'hue' => $categoryHue[$c->id]], $categories),
+    'items' => array_map(static fn ($i) => [
+        'id' => $i->id, 'category_id' => $i->categoryId, 'name' => $i->name, 'sku' => $i->sku,
+        'price' => $i->priceMinor, 'groups' => $itemGroups[$i->id] ?? [], 'hue' => $categoryHue[$i->categoryId] ?? 0,
+    ], $items),
     'modifier_groups' => array_map(static fn ($g) => [
         'id' => $g->id, 'name' => $g->name, 'min' => $g->minSelect, 'max' => $g->maxSelect,
         'options' => array_map(static fn ($m) => ['id' => $m->id, 'name' => $m->name, 'price' => $m->priceMinor], $g->available()),
     ], $modifierGroups),
-    'tables' => array_map(static fn ($t) => ['id' => $t->id, 'name' => $t->name, 'busy' => $t->openOrders > 0], $tables),
+    'tables' => array_map(static fn ($t) => ['id' => $t->id, 'name' => $t->name, 'seats' => $t->seats], $tables),
     'tax_rate_bps' => $restaurant->taxRateBps,
     'prices_include_tax' => $restaurant->pricesIncludeTax,
     'currency' => $currency,
-    'endpoint' => url('/pos/orders'),
     'icons' => url('assets/img/icons.svg'),
-    'storage_key' => 'pos.cart.' . $restaurant->id . '.' . auth()->id,
+    'storage_key' => 'pos.draft.' . $restaurant->id . '.' . auth()->id,
+    'can' => ['discount' => can('orders.discount'), 'void' => can('orders.cancel')],
+    'urls' => [
+        'orders' => url('/pos/orders'),
+        'tickets' => url('/pos/tickets'),
+        'approvers' => url('/pos/approvers'),
+    ],
 ];
-$jsStrings = [];
 foreach (['add_items', 'empty_cart', 'pay', 'paying', 'change_due', 'order_placed', 'print', 'new_order', 'clear', 'clear_confirm',
-          'pick_table', 'note_placeholder', 'insufficient', 'exact', 'items_count', 'remove', 'busy', 'no_match', 'offline_retry',
-          'cancel', 'mods_pick', 'mods_range', 'mods_optional', 'mods_add'] as $key) {
-    $jsStrings['pos.' . $key] = __('pos.' . $key);
+    'pick_table', 'note_placeholder', 'insufficient', 'exact', 'items_count', 'remove', 'busy', 'no_match', 'offline_retry',
+    'cancel', 'mods_pick', 'mods_range', 'mods_optional', 'mods_add', 'send', 'send_more', 'sent', 'round', 'takeaway', 'dine_in',
+    'table', 'guests', 'customer', 'discount', 'discount_remove', 'percent', 'amount', 'apply', 'void', 'void_title', 'void_reasons',
+    'reason', 'approval_title', 'approval_hint', 'approver', 'pin', 'approve', 'print_bill', 'total_due', 'remaining', 'paid_so_far',
+    'cash', 'card', 'split', 'add_tender', 'complete_payment', 'tendered', 'free', 'occupied', 'min_ago', 'no_tickets', 'no_tables',
+    'open_ticket', 'ticket_for', 'conflict', 'saved_send', 'payment_done', 'items_total', 'subtotal', 'vat', 'total', 'new_items',
+    'unsent', 'discard_changes', 'change_label', 'table_required', 'pay_later', 'seats', 'no_approvers'] as $key) {
+    $data['strings']['pos.' . $key] = __('pos.' . $key, ['rate' => $restaurant->taxRatePercent()]);
 }
-$this->share('jsStrings', $jsStrings);
+$this->share('jsStrings', $data['strings']);
+unset($data['strings']);
 ?>
-<?php $this->section('styles') ?><link rel="stylesheet" href="<?= e(asset('css/pos.css')) ?>"><?php $this->end() ?>
-<?php $this->section('full_page') ?>1<?php $this->end() ?>
-<?php $this->section('title') ?><?= e(__('nav.pos')) ?><?php $this->end() ?>
-<?php $this->section('content_class') ?>content--pos<?php $this->end() ?>
-<?php $this->section('scripts') ?><script src="<?= e(asset('js/pos.js')) ?>" defer></script><?php $this->end() ?>
+<?php $this->section('status') ?>
+    <?php if ($device?->registerId !== null): ?>
+        <a class="pbar__chip" href="<?= e(url('/shift')) ?>" data-full>
+            <span class="dot <?= $shift !== null ? 'dot--ok' : 'dot--warn' ?>" aria-hidden="true"></span>
+            <span><bdi><?= e((string) $device->registerName) ?></bdi> · <?= e($shift !== null ? __('shifts.shift_open_short', ['time' => local_time($shift->openedAt, 'H:i')]) : __('shifts.no_shift_short')) ?></span>
+        </a>
+    <?php endif ?>
+<?php $this->end() ?>
 <?= json_script('pos-data', $data) ?>
+
 <?php if ($device?->registerId !== null && $shift === null): ?>
     <div class="pos-gate" role="alert">
         <div class="pos-gate__card">
             <span class="pos-gate__icon" aria-hidden="true"><?= icon('wallet') ?></span>
             <h2><?= e(__('shifts.gate_title', ['register' => (string) $device->registerName])) ?></h2>
             <p><?= e(__('shifts.gate_body')) ?></p>
-            <a class="btn btn--primary btn--lg" href="<?= e(url('/shift')) ?>"><?= e(__('shifts.open_shift')) ?></a>
+            <a class="btn btn--primary btn--lg" href="<?= e(url('/shift')) ?>" data-full><?= e(__('shifts.open_shift')) ?></a>
         </div>
     </div>
 <?php endif ?>
-<div class="pos" id="pos">
-    <section class="pos__menu" aria-label="<?= e(__('pos.menu')) ?>">
-        <div class="pos__toolbar">
-            <div class="pos__search">
+
+<main class="pos" id="pos" data-view="order">
+    <!-- New order / ticket being edited -->
+    <section class="pos__menu" data-pane="order" aria-label="<?= e(__('pos.menu')) ?>">
+        <nav class="rail" id="pos-categories" aria-label="<?= e(__('nav.categories')) ?>">
+            <button class="rail__item" type="button" data-category="" aria-pressed="true"><span class="rail__swatch rail__swatch--all"></span><?= e(__('common.all')) ?></button>
+            <?php foreach ($categories as $category): ?>
+                <button class="rail__item" type="button" data-category="<?= e($category->id) ?>" aria-pressed="false"><span class="rail__swatch hue-<?= $categoryHue[$category->id] ?>"></span><?= e($category->name) ?></button>
+            <?php endforeach ?>
+        </nav>
+        <div class="menu">
+            <div class="menu__search">
                 <?= icon('search', 'icon--sm') ?>
                 <input class="input" type="search" id="pos-search" placeholder="<?= e(__('pos.search')) ?>" autocomplete="off" aria-label="<?= e(__('pos.search')) ?>">
                 <span class="kbd" aria-hidden="true">/</span>
             </div>
-            <?php if ($device?->registerId !== null): ?>
-                <a class="btn btn--lg pos__shift" href="<?= e(url('/shift')) ?>">
-                    <span class="dot <?= $shift !== null ? 'dot--ok' : 'dot--warn' ?>" aria-hidden="true"></span>
-                    <span><?= e($shift !== null ? __('shifts.shift_open_short', ['time' => local_time($shift->openedAt, 'H:i')]) : __('shifts.no_shift_short')) ?></span>
-                </a>
-            <?php endif ?>
-        </div>
-        <div class="chips pos__cats" id="pos-categories" role="toolbar" aria-label="<?= e(__('nav.categories')) ?>">
-            <button class="chip" type="button" data-category="" aria-pressed="true"><?= e(__('common.all')) ?></button>
-            <?php foreach ($categories as $category): ?>
-                <button class="chip" type="button" data-category="<?= e($category->id) ?>" aria-pressed="false"><?= e($category->name) ?></button>
-            <?php endforeach ?>
-        </div>
-        <div class="pos__grid" id="pos-grid" aria-live="polite">
-            <?php if ($items === []): ?>
-                <div class="empty"><?= icon('utensils') ?><h3><?= e(__('catalog.no_items')) ?></h3>
-                    <?php if (can('catalog.manage')): ?><a class="btn btn--primary" href="<?= e(url('/catalog/items/create')) ?>"><?= e(__('catalog.add_item')) ?></a><?php endif ?>
-                </div>
-            <?php endif ?>
+            <div class="menu__grid" id="pos-grid" aria-live="polite">
+                <?php if ($items === []): ?>
+                    <div class="empty"><?= icon('utensils') ?><h3><?= e(__('catalog.no_items')) ?></h3>
+                        <?php if (can('catalog.manage')): ?><a class="btn btn--primary" href="<?= e(url('/catalog/items/create')) ?>" data-full><?= e(__('catalog.add_item')) ?></a><?php endif ?>
+                    </div>
+                <?php endif ?>
+            </div>
         </div>
     </section>
 
-    <a class="pos__jump" href="#pos-cart-section" id="pos-jump"><span><?= e(__('pos.current_order')) ?> · <span id="pos-jump-count">0</span></span><span class="num" id="pos-jump-total">0.00</span></a>
+    <!-- Floor: every table, free or with its open ticket -->
+    <section class="pos__floor" data-pane="tables" hidden aria-label="<?= e(__('pos.view_tables')) ?>">
+        <div class="floor" id="pos-floor"></div>
+    </section>
 
-    <aside class="pos__cart" id="pos-cart-section" aria-label="<?= e(__('pos.current_order')) ?>">
-        <div class="pos__cart-head">
-            <div class="segmented" role="group" aria-label="<?= e(__('orders.type')) ?>">
+    <!-- Every unpaid ticket (tables and pickups) -->
+    <section class="pos__floor" data-pane="tickets" hidden aria-label="<?= e(__('pos.view_tickets')) ?>">
+        <div class="ticket-list" id="pos-tickets"></div>
+    </section>
+
+    <!-- The ticket: a receipt you build -->
+    <aside class="ticket" id="pos-ticket" aria-label="<?= e(__('pos.current_order')) ?>">
+        <header class="ticket__head">
+            <div class="ticket__title">
+                <span class="stub stub--sm"><span class="stub__number" id="pos-number"><?= e(__('pos.new_order')) ?></span></span>
+                <span class="ticket__where" id="pos-where"></span>
+            </div>
+            <button class="btn btn--ghost btn--sm" type="button" id="pos-clear"><?= icon('x', 'icon--sm') ?><span id="pos-clear-label"><?= e(__('pos.clear')) ?></span></button>
+        </header>
+        <div class="ticket__setup" id="pos-setup">
+            <div class="segmented segmented--block" role="group" aria-label="<?= e(__('orders.type')) ?>">
                 <button type="button" data-type="takeaway" aria-pressed="true"><?= icon('package', 'icon--sm') ?><?= e(__('orders.type_takeaway')) ?></button>
                 <button type="button" data-type="dine_in" aria-pressed="false"><?= icon('armchair', 'icon--sm') ?><?= e(__('orders.type_dine_in')) ?></button>
             </div>
-            <button class="btn btn--ghost btn--sm" type="button" id="pos-clear"><?= icon('rotate-ccw', 'icon--sm') ?><?= e(__('pos.clear')) ?></button>
-        </div>
-        <div class="pos__table" id="pos-table-wrap" hidden>
-            <label class="label" for="pos-table"><?= e(__('orders.table')) ?></label>
-            <select class="select" id="pos-table"></select>
+            <div class="ticket__fields" id="pos-dine" hidden>
+                <label class="visually-hidden" for="pos-table"><?= e(__('orders.table')) ?></label>
+                <select class="select" id="pos-table"></select>
+                <label class="visually-hidden" for="pos-guests"><?= e(__('pos.guests')) ?></label>
+                <input class="input" id="pos-guests" type="number" min="1" max="99" inputmode="numeric" placeholder="<?= e(__('pos.guests')) ?>">
+            </div>
+            <label class="visually-hidden" for="pos-customer"><?= e(__('pos.customer')) ?></label>
+            <input class="input" id="pos-customer" maxlength="80" autocomplete="off" placeholder="<?= e(__('pos.customer')) ?>">
         </div>
 
-        <ol class="cart" id="pos-cart"></ol>
+        <ol class="lines" id="pos-lines"></ol>
 
-        <div class="pos__checkout">
-            <dl class="pos__totals">
-                <dt><?= e(__('orders.subtotal')) ?></dt><dd class="num" id="pos-subtotal">0.00</dd>
-                <dt><?= e(__('orders.vat', ['rate' => $restaurant->taxRatePercent()])) ?></dt><dd class="num" id="pos-tax">0.00</dd>
-                <dt class="pos__grand"><?= e(__('orders.total')) ?></dt><dd class="num pos__grand"><span id="pos-total">0.00</span> <small><?= e($currency) ?></small></dd>
-            </dl>
-            <div class="segmented segmented--block" role="group" aria-label="<?= e(__('orders.payment')) ?>">
-                <button type="button" data-method="cash" aria-pressed="true"><?= icon('banknote', 'icon--sm') ?><?= e(__('orders.payment_cash')) ?></button>
-                <button type="button" data-method="card" aria-pressed="false"><?= icon('credit-card', 'icon--sm') ?><?= e(__('orders.payment_card')) ?></button>
+        <footer class="ticket__foot">
+            <dl class="sums" id="pos-sums"></dl>
+            <div class="ticket__tools">
+                <button class="btn" type="button" id="pos-discount"><?= icon('percent', 'icon--sm') ?><?= e(__('pos.discount')) ?></button>
+                <button class="btn" type="button" id="pos-bill" hidden><?= icon('printer', 'icon--sm') ?><?= e(__('pos.print_bill')) ?></button>
             </div>
-            <div class="pos__cash" id="pos-cash">
-                <div class="field">
-                    <label class="label" for="pos-paid"><?= e(__('pos.cash_received')) ?></label>
-                    <div class="input-group">
-                        <input class="input pos__paid" id="pos-paid" inputmode="decimal" autocomplete="off" placeholder="0.00">
-                        <span class="input-group__addon"><?= e($currency) ?></span>
-                    </div>
-                </div>
-                <div class="pos__quick" id="pos-quick"></div>
-                <p class="pos__change" id="pos-change" aria-live="polite"></p>
+            <div class="ticket__actions">
+                <button class="btn btn--lg" type="button" id="pos-send" hidden><?= icon('chef-hat', 'icon--sm') ?><span id="pos-send-label"><?= e(__('pos.send')) ?></span></button>
+                <button class="btn btn--accent btn--lg pay-btn" type="button" id="pos-pay" disabled>
+                    <span><?= e(__('pos.pay')) ?></span><span class="num" id="pos-pay-total"></span>
+                </button>
             </div>
-            <button class="btn btn--accent btn--lg btn--block pos__pay" type="button" id="pos-pay" disabled>
-                <span id="pos-pay-label"><?= e(__('pos.pay')) ?></span><span class="kbd">Ctrl ↵</span>
-            </button>
-        </div>
+        </footer>
     </aside>
-</div>
+</main>
