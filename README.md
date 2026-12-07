@@ -275,6 +275,10 @@ sequenceDiagram
 
 `scripts/macos/reset-demo.command` wipes the local database and reloads the demo restaurant (it asks you to type `RESET` first).
 
+### Hostinger (shared hosting)
+
+`scripts/build-release.sh` builds the zip to upload (production dependencies only) and an `install.sql` for plans without SSH. Step by step, including SSL, `.env`, the database and updates: [docs/10-deploy-hostinger.md](docs/10-deploy-hostinger.md). After uploading, `php bin/console check` confirms the server is ready.
+
 ### Any server
 
 ```bash
@@ -342,6 +346,7 @@ The design is written down before the code. Everything is in [`docs/`](docs/READ
 | [Security](docs/06-security.md) | Threat model, headers, permission matrix, PINs and devices, review checklist |
 | [Review](docs/08-review.md) | Security checklist results and `EXPLAIN`-based performance review |
 | [Product plan v2](docs/09-v2-product-plan.md) | How the counter, tables, shifts and kitchen were redesigned |
+| [Deploying to Hostinger](docs/10-deploy-hostinger.md) | Release package, hPanel setup, database with or without SSH, updates, recovery |
 
 ## History
 
