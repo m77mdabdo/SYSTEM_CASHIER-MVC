@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Tenancy\Http;
 
 use App\Core\Config;
+use App\Core\Exceptions\NotFoundException;
 use App\Core\Exceptions\TooManyRequestsException;
 use App\Core\Http\RedirectResponse;
 use App\Core\Http\Request;
@@ -31,11 +32,14 @@ final class OnboardingController
 
     public function show(): Response
     {
+        $this->ensureOpen();
+
         return new Response($this->view->render('auth/register'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $this->ensureOpen();
         $key = 'signup|' . $request->ip();
         if ($this->limiter->tooManyAttempts($key, self::MAX_SIGNUPS_PER_HOUR)) {
             throw new TooManyRequestsException($this->limiter->availableIn($key));
@@ -56,5 +60,13 @@ final class OnboardingController
         $this->auth->login($owner);
 
         return new RedirectResponse(rtrim((string) $this->config->get('app.url'), '/') . $owner->role->homePath(), 303);
+    }
+
+    /** A private deployment (REGISTRATION_ENABLED=false) has no sign-up page at all. */
+    private function ensureOpen(): void
+    {
+        if (! $this->config->get('app.registration', true)) {
+            throw new NotFoundException();
+        }
     }
 }
