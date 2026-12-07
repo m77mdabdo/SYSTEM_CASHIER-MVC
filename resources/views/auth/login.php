@@ -13,7 +13,9 @@
 <?php if ($paired): ?>
     <p class="auth__foot"><a class="link" href="<?= e(url('/lock')) ?>"><?= e(__('auth.use_pin')) ?></a></p>
 <?php endif ?>
-<p class="auth__foot"><?= e(__('auth.no_account')) ?> <a class="link" href="<?= e(url('/register')) ?>"><?= e(__('auth.register_link')) ?></a></p>
+<?php if (config('app.registration', true)): ?>
+    <p class="auth__foot"><?= e(__('auth.no_account')) ?> <a class="link" href="<?= e(url('/register')) ?>"><?= e(__('auth.register_link')) ?></a></p>
+<?php endif ?>
 <?php if (config('app.env') !== 'production'): ?>
     <div class="demo-box">
         <?= e(__('auth.demo_title')) ?>:

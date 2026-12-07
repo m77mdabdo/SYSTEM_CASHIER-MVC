@@ -11,6 +11,7 @@
 | [07 · Roadmap](07-roadmap.md) | Phased task specs with acceptance criteria and tests |
 | [08 · Review](08-review.md) | Security checklist results and EXPLAIN-based performance review |
 | [09 · v2 product plan](09-v2-product-plan.md) | Product review findings, design direction, v2 data model, flows and delivery plan |
+| [10 · Deploying to Hostinger](10-deploy-hostinger.md) | Release package, hPanel setup, database with or without SSH, updates, recovery |
 
 ## Architecture decision records
 

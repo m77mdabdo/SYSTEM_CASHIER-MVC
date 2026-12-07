@@ -84,4 +84,14 @@ final class OnboardingTest extends DatabaseTestCase
 
         $this->assertSame(429, $this->post('/register', $this->form(['email' => 'o4@saffron.test']))->status());
     }
+
+    public function test_a_private_deployment_has_no_sign_up(): void
+    {
+        $this->app->config->set('app.registration', false);
+
+        $this->assertSame(404, $this->get('/register')->status());
+        $this->assertSame(404, $this->post('/register', $this->form())->status());
+        $this->assertStringNotContainsString(url('/register'), $this->get('/login')->content());
+        $this->assertSame(0, (int) $this->db->scalar('SELECT COUNT(*) FROM restaurants'));
+    }
 }

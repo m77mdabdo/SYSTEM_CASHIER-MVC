@@ -1,0 +1,117 @@
+# 10 · Deploying to Hostinger (shared hosting)
+
+The app runs on Hostinger's Web plans as it is: the whole project goes into
+`public_html`, and the root `.htaccess` serves only `public/`. Every other
+folder (`.env`, `app/`, `vendor/`, `storage/`, `database/`) answers 403 or 404.
+This was checked against Apache with the release package (see the end of this page).
+
+| Plan | SSH | How the database is created |
+|---|---|---|
+| Web Single | no | import `install.sql` in phpMyAdmin |
+| Web Premium, Business, Cloud | yes | `php bin/console migrate` |
+
+## 1. Build the package (on your computer)
+
+```bash
+scripts/build-release.sh
+```
+
+It produces two files in `dist/`:
+
+- `restaurant-pos-<version>.zip`: the code with production dependencies only
+  (no tests, no docs, no dev tools, **no `.env`**).
+- `install.sql`: the full schema, for plans without SSH.
+
+## 2. Prepare hPanel
+
+1. **PHP version**: Websites → Manage → Advanced → PHP Configuration → **PHP 8.3** (8.2 minimum).
+   On the *PHP extensions* tab make sure `pdo_mysql`, `mbstring`, `fileinfo`, `intl` and `openssl` are on.
+2. **Database**: Databases → Management → create a database and a user. Note the
+   three values (they look like `u123456789_pos`). The host is `localhost`.
+3. **SSL**: Security → SSL → install the free certificate. The app also redirects
+   every http request to https on its own.
+
+## 3. Upload
+
+1. Files → File Manager → `public_html` → upload the zip → **Extract** here.
+   (`public_html` must contain `app/`, `public/`, `vendor/`, `.htaccess` … directly.)
+2. Copy `.env.production.example` to **`.env`** and fill it in:
+
+   ```dotenv
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=https://your-domain.com
+   DB_DATABASE=u123456789_pos
+   DB_USERNAME=u123456789_pos
+   DB_PASSWORD=the database password
+   SESSION_DRIVER=database
+   REGISTRATION_ENABLED=true   # false = no public sign-up page
+   ```
+
+## 4. Create the tables
+
+**With SSH** (Premium and above). Over SSH, `php` is the plan's default version,
+not necessarily the one chosen for the site, so call the 8.3 binary explicitly:
+
+```bash
+cd ~/domains/your-domain.com/public_html
+/opt/alt/php83/usr/bin/php bin/console migrate
+/opt/alt/php83/usr/bin/php bin/console check      # every line must be ✓
+```
+
+(If that path does not exist, `ls /opt/alt/` lists the installed PHP versions.)
+
+**Without SSH** (Single): Databases → phpMyAdmin → select the database → Import →
+`install.sql`. It creates every table and marks the migrations as applied.
+
+## 5. First sign-in
+
+Open `https://your-domain.com/register`, create your restaurant and owner account,
+then add the menu, tables, staff, registers and devices from the back office.
+Set `REGISTRATION_ENABLED=false` afterwards if nobody else should sign up.
+
+The demo restaurant is for local testing only: `db:seed` refuses to run when
+`APP_ENV=production`, and the demo accounts box is hidden on the production login page.
+
+## Updating to a new version
+
+1. Build a new zip, upload and extract it over the old files (`.env` and
+   `storage/` are not in the zip, so they are kept).
+2. Run `php bin/console migrate` over SSH. Without SSH, import only the new
+   files from `database/migrations/` in phpMyAdmin (each one once, oldest first),
+   then add a row with its name to the `migrations` table.
+
+## Backups
+
+hPanel → Files → Backups keeps daily backups of files and databases. Before an
+update, also export the database from phpMyAdmin.
+
+## Locked out
+
+If the owner forgets their password (staff passwords can be reset by the owner
+or a manager from **Staff**):
+
+```bash
+/opt/alt/php83/usr/bin/php bin/console user:password owner@your-domain.com
+```
+
+It prints a new random password once. Without SSH, add a one-off **Cron Job** in
+hPanel with that command, read the output from the cron email, then delete the job.
+
+## What was verified
+
+The release zip was extracted into a `public_html` folder under Apache 2.4 with
+`AllowOverride All`, `APP_ENV=production` and a separate MySQL user, then:
+
+| Request | Result |
+|---|---|
+| `/.env`, `/.env.production.example`, `/composer.json`, `/README.md`, `*.sql` | 403 |
+| `/vendor/autoload.php`, `/app/…`, `/storage/logs/`, `/public/index.php` | 404 |
+| `http://your-domain/login` | 301 → `https://your-domain/login` |
+| `/login`, `/register`, `/health`, CSS and JS (cached for a year) | 200 |
+
+Signing up a new restaurant, adding a menu item, selling it at the POS, printing
+the receipt, uploading a logo and storing sessions in the database all worked,
+and `bin/console check` reported every item ready except https (the test had no
+certificate). `install.sql` was imported into an empty database, after which
+`migrate` reported nothing to do.

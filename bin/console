@@ -4,7 +4,9 @@
 declare(strict_types=1);
 
 use App\Core\Application;
+use App\Core\Database\Connection;
 use App\Core\Database\Migrator;
+use App\Core\Security\PasswordHasher;
 use Database\Seeds\DemoSeeder;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -33,14 +35,65 @@ try {
             break;
 
         case 'db:seed':
+            // The demo restaurant has public, well-known passwords: never on a live site by accident.
+            if ($app->config->get('app.env') === 'production' && ! in_array('--force', $argv, true)) {
+                throw new RuntimeException('Refusing to load demo accounts in production (use --force).');
+            }
             $app->container->get(DemoSeeder::class)->run($out);
+            break;
+
+        case 'check':
+            // Server readiness: run once after uploading (php bin/console check).
+            $ok = true;
+            $line = static function (bool $pass, string $label) use ($out, &$ok): void {
+                $ok = $ok && $pass;
+                $out(($pass ? '  ✓ ' : '  ✗ ') . $label);
+            };
+            $line(PHP_VERSION_ID >= 80200, 'PHP 8.2 or newer (found ' . PHP_VERSION . ')');
+            foreach (['pdo_mysql', 'mbstring', 'fileinfo', 'json', 'openssl'] as $ext) {
+                $line(extension_loaded($ext), "PHP extension {$ext}");
+            }
+            $out((extension_loaded('intl') ? '  ✓ ' : '  · ') . 'PHP extension intl (optional: long Arabic dates)');
+            foreach (['storage/logs', 'storage/sessions', 'storage/uploads'] as $dir) {
+                $path = $app->basePath . '/' . $dir;
+                $line(is_dir($path) && is_writable($path), "{$dir} is writable");
+            }
+            $production = $app->config->get('app.env') === 'production';
+            $line($production, 'APP_ENV=production');
+            $line(! $app->config->get('app.debug'), 'APP_DEBUG=false');
+            $line(str_starts_with((string) $app->config->get('app.url'), 'https://'), 'APP_URL uses https');
+            try {
+                $app->container->get(Connection::class)->scalar('SELECT 1');
+                $line(true, 'Database connection');
+                $pending = $app->container->get(Migrator::class)->pending();
+                $line($pending === [], $pending === [] ? 'Migrations up to date' : count($pending) . ' migration(s) pending: run php bin/console migrate');
+            } catch (Throwable $e) {
+                $line(false, 'Database connection: ' . $e->getMessage());
+            }
+            $out($ok ? 'Ready.' : 'Fix the ✗ items above.');
+            exit($ok ? 0 : 1);
+
+        case 'user:password':
+            // Locked-out owner: sets a new random password and prints it once.
+            $email = strtolower(trim((string) ($argv[2] ?? '')));
+            $db = $app->container->get(Connection::class);
+            $user = $email === '' ? null : $db->selectOne('SELECT id, name FROM users WHERE email = ?', [$email]);
+            if ($user === null) {
+                throw new RuntimeException('Usage: php bin/console user:password <email> (no user with that email).');
+            }
+            $password = substr(strtr(base64_encode(random_bytes(18)), '+/', 'Kx'), 0, 16);
+            $db->execute('UPDATE users SET password_hash = ? WHERE id = ?', [$app->container->get(PasswordHasher::class)->hash($password), (int) $user['id']]);
+            $out("New password for {$user['name']} <{$email}>: {$password}");
+            $out('Sign in with it and change it from the profile page.');
             break;
 
         default:
             $out('Restaurant POS console');
             $out('  migrate                 Run pending migrations');
             $out('  migrate:fresh [--seed]  Drop all tables, migrate, optionally seed demo data');
-            $out('  db:seed                 Seed the demo restaurant');
+            $out('  db:seed                 Seed the demo restaurant (not in production)');
+            $out('  check                   Check the server is ready (PHP, folders, .env, database)');
+            $out('  user:password <email>   Give a locked-out user a new random password');
     }
 } catch (Throwable $e) {
     fwrite(STDERR, 'Error: ' . $e->getMessage() . PHP_EOL);
