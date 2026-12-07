@@ -14,6 +14,21 @@ final class Migrator
     {
     }
 
+    /** @return list<string> migrations not applied yet (all of them on an empty database) */
+    public function pending(): array
+    {
+        try {
+            $done = array_column($this->db->select('SELECT migration FROM migrations'), 'migration');
+        } catch (\PDOException) {
+            $done = [];
+        }
+
+        return array_values(array_filter(
+            array_map(static fn (string $f): string => basename($f, '.sql'), $this->files()),
+            static fn (string $name): bool => ! in_array($name, $done, true),
+        ));
+    }
+
     /** @return list<string> names of migrations that ran */
     public function migrate(): array
     {
