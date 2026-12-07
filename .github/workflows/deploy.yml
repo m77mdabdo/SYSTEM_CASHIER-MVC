@@ -1,0 +1,140 @@
+name: Deploy
+
+# A push to main runs CI; when CI passes, this uploads the release to Hostinger.
+# Nothing happens until the HOSTINGER_* (SSH) or FTP_* secrets are set:
+# see docs/10-deploy-hostinger.md, section "Automatic deploys from GitHub".
+#
+# Database migrations never run on their own. Start them from
+# Actions → Deploy → Run workflow → "run_migrations".
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_migrations:
+        description: Run "php bin/console migrate" on the server after uploading
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Upload to Hostinger
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+
+    steps:
+      - name: Choose the upload method
+        id: method
+        run: |
+          if [ -n "$SSH_HOST" ]; then echo "via=ssh" >> "$GITHUB_OUTPUT"
+          elif [ -n "$FTP_SERVER" ]; then echo "via=ftp" >> "$GITHUB_OUTPUT"
+          else
+            echo "via=none" >> "$GITHUB_OUTPUT"
+            echo "::notice::Deploy skipped: add the HOSTINGER_SSH_* or FTP_* secrets to enable it."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.method.outputs.via != 'none'
+        with:
+          # The commit CI tested, not whatever main points to now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: shivammathur/setup-php@v2
+        if: steps.method.outputs.via != 'none'
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, fileinfo, intl
+          tools: composer:v2
+          coverage: none
+
+      - name: Build the release
+        if: steps.method.outputs.via != 'none'
+        run: scripts/build-release.sh
+
+      # ---- SSH (Web Premium, Business, Cloud) -------------------------------
+      - name: Set up SSH
+        if: steps.method.outputs.via == 'ssh'
+        env:
+          SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "${SSH_PORT:-65002}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Upload with rsync
+        if: steps.method.outputs.via == 'ssh'
+        env:
+          SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          DEPLOY_PATH: ${{ secrets.HOSTINGER_DEPLOY_PATH }}
+        run: |
+          # --delete removes files dropped from the release, but the P (protect)
+          # rules keep the server's own files: .env, storage/, SSL challenges, logs.
+          rsync -rlz --delete --checksum \
+            --filter='P /.env' \
+            --filter='P /storage/***' \
+            --filter='P /.well-known/***' \
+            --filter='P /.user.ini' \
+            --filter='P /error_log' \
+            -e "ssh -i ~/.ssh/deploy_key -p ${SSH_PORT:-65002}" \
+            dist/build/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
+
+      - name: Run migrations
+        if: steps.method.outputs.via == 'ssh' && inputs.run_migrations
+        env:
+          SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          DEPLOY_PATH: ${{ secrets.HOSTINGER_DEPLOY_PATH }}
+          PHP_BIN: ${{ secrets.HOSTINGER_PHP_BIN }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-65002}" "$SSH_USER@$SSH_HOST" \
+            "cd '$DEPLOY_PATH' && ${PHP_BIN:-/opt/alt/php83/usr/bin/php} bin/console migrate"
+
+      - name: Server check
+        if: steps.method.outputs.via == 'ssh'
+        env:
+          SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          DEPLOY_PATH: ${{ secrets.HOSTINGER_DEPLOY_PATH }}
+          PHP_BIN: ${{ secrets.HOSTINGER_PHP_BIN }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-65002}" "$SSH_USER@$SSH_HOST" \
+            "cd '$DEPLOY_PATH' && ${PHP_BIN:-/opt/alt/php83/usr/bin/php} bin/console check"
+
+      - name: Remove the key
+        if: always() && steps.method.outputs.via == 'ssh'
+        run: rm -f ~/.ssh/deploy_key
+
+      # ---- FTP (Web Single, no SSH) ----------------------------------------
+      - name: Upload with FTP
+        if: steps.method.outputs.via == 'ftp'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_SERVER_DIR || 'public_html/' }}
+          local-dir: dist/build/
+          protocol: ${{ secrets.FTP_PROTOCOL || 'ftps' }}
+          # The action only deletes files it uploaded itself, so .env, logs and
+          # uploaded logos on the server stay. storage/ ships as empty folders.
+          exclude: |
+            .env
