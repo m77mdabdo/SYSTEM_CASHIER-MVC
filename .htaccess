@@ -1,7 +1,28 @@
-# Used when the project folder itself is the web root's child (e.g. XAMPP htdocs/pos).
-# Only public/ is reachable; .env, app/, vendor/ and storage/ are never served.
+# Shared hosting (Hostinger public_html, XAMPP htdocs/pos): the whole project
+# sits in the web folder, but only public/ is ever served. .env, app/, vendor/,
+# storage/ and database/ are rewritten into public/ where they do not exist (404).
+
+Options -Indexes
+ServerSignature Off
+
 <IfModule mod_rewrite.c>
-    Options -Indexes
     RewriteEngine On
+
+    # Production: always HTTPS (skipped on localhost so XAMPP keeps working).
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
+
+# Without mod_rewrite nothing would keep .env private: refuse everything instead.
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>
+
+# Belt and braces: dotfiles, Composer and SQL files are never served.
+<FilesMatch "^(\.|composer\.(json|lock)$|.*\.(sql|md|neon|xml|lock|log)$)">
+    Require all denied
+</FilesMatch>

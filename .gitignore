@@ -5,6 +5,8 @@
 /storage/logs/*
 /storage/cache/*
 /storage/sessions/*
+/storage/uploads/*
+/dist/
 !/storage/**/.gitkeep
 /.phpunit.cache/
 /.phpunit.result.cache
