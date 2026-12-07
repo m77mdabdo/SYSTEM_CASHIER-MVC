@@ -81,6 +81,76 @@ The demo restaurant is for local testing only: `db:seed` refuses to run when
    files from `database/migrations/` in phpMyAdmin (each one once, oldest first),
    then add a row with its name to the `migrations` table.
 
+## Automatic deploys from GitHub
+
+Once the first install above is done, every push to `main` can update the site
+by itself: CI runs the tests, and when they pass `.github/workflows/deploy.yml`
+builds the release and uploads it. A red CI means nothing is uploaded.
+
+It stays switched off until you add the secrets below in GitHub →
+**Settings → Secrets and variables → Actions → New repository secret**.
+Secrets are never shown in logs and never stored in the repository.
+
+### With SSH (Web Premium, Business, Cloud): recommended
+
+1. On your computer, create a key used only for deploys (no passphrase):
+
+   ```bash
+   ssh-keygen -t ed25519 -f hostinger_deploy -N "" -C "github-deploy"
+   ```
+
+2. hPanel → Advanced → **SSH Access**: enable SSH, note the IP, port and
+   username, then under *SSH keys* add the content of `hostinger_deploy.pub`.
+3. Add these secrets:
+
+   | Secret | Value |
+   |---|---|
+   | `HOSTINGER_SSH_HOST` | the IP from the SSH Access page |
+   | `HOSTINGER_SSH_PORT` | the port (usually `65002`) |
+   | `HOSTINGER_SSH_USER` | the username (`u123456789`) |
+   | `HOSTINGER_SSH_KEY` | the whole content of the private file `hostinger_deploy` |
+   | `HOSTINGER_DEPLOY_PATH` | `/home/u123456789/domains/your-domain.com/public_html` |
+   | `HOSTINGER_PHP_BIN` | optional, default `/opt/alt/php83/usr/bin/php` |
+
+   Then delete the two key files from your computer.
+
+The upload uses `rsync`: only changed files travel, files removed from the code
+are removed from the server, and the server's own files are never touched:
+`.env`, everything in `storage/` (sessions, logs, logos), `.well-known/` (SSL)
+and `.user.ini`. After uploading, it runs `bin/console check` and the job turns
+red if anything is not ready.
+
+### Without SSH (Web Single): FTP
+
+hPanel → Files → **FTP Accounts**, then add:
+
+| Secret | Value |
+|---|---|
+| `FTP_SERVER` | the FTP host (e.g. `ftp.your-domain.com`) |
+| `FTP_USERNAME` | the FTP user |
+| `FTP_PASSWORD` | its password |
+| `FTP_SERVER_DIR` | optional, default `public_html/` (must end with `/`) |
+| `FTP_PROTOCOL` | optional, `ftps` by default; set `ftp` if the connection is refused |
+
+The first FTP upload sends the whole `vendor/` folder and takes a few minutes;
+later ones send only changed files.
+
+### Database changes
+
+Uploads never touch the database. When a release adds a file to
+`database/migrations/`, run it on purpose:
+
+- **SSH**: GitHub → Actions → **Deploy** → *Run workflow* → tick
+  **run_migrations**. It uploads, migrates, then runs the check.
+- **FTP**: import the new migration in phpMyAdmin as described in
+  *Updating to a new version*.
+
+### Requiring approval before each deploy (optional)
+
+The job runs in a GitHub environment named `production`. In
+**Settings → Environments → production → Required reviewers**, add yourself:
+every deploy then waits for your click in the Actions tab.
+
 ## Backups
 
 hPanel → Files → Backups keeps daily backups of files and databases. Before an

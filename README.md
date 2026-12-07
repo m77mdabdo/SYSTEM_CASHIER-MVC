@@ -279,6 +279,8 @@ sequenceDiagram
 
 `scripts/build-release.sh` builds the zip to upload (production dependencies only) and an `install.sql` for plans without SSH. Step by step, including SSL, `.env`, the database and updates: [docs/10-deploy-hostinger.md](docs/10-deploy-hostinger.md). After uploading, `php bin/console check` confirms the server is ready.
 
+After the first install, a push to `main` deploys on its own: when CI passes, `.github/workflows/deploy.yml` uploads the release over SSH (rsync) or FTP, keeping the server's `.env` and `storage/`. Database migrations run only when started by hand. Setup: [Automatic deploys from GitHub](docs/10-deploy-hostinger.md#automatic-deploys-from-github).
+
 ### Any server
 
 ```bash
