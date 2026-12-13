@@ -37,6 +37,7 @@ jobs:
     env:
       SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
 
     steps:
       - name: Choose the upload method
@@ -97,6 +98,48 @@ jobs:
             -e "ssh -i ~/.ssh/deploy_key -p ${SSH_PORT:-65002}" \
             dist/build/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
 
+      - name: Write the server .env
+        # Only when the database password secret is set; otherwise the .env on the
+        # server is left as it is. Values are single-quoted so nothing in them is expanded.
+        if: steps.method.outputs.via == 'ssh' && env.DB_PASSWORD != ''
+        env:
+          SSH_USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          SSH_PORT: ${{ secrets.HOSTINGER_SSH_PORT }}
+          DEPLOY_PATH: ${{ secrets.HOSTINGER_DEPLOY_PATH }}
+          APP_URL: ${{ secrets.APP_URL }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          REGISTRATION_ENABLED: ${{ vars.REGISTRATION_ENABLED || 'true' }}
+        run: |
+          umask 077
+          python3 - > server.env <<'PY'
+          import os
+          def q(v):
+              v = v or ''
+              return "'" + v + "'" if "'" not in v else '"' + v.replace('\\', '\\\\').replace('"', '\\"') + '"'
+          mail = os.environ.get('MAIL_USERNAME', '')
+          lines = {
+              'APP_NAME': 'Restaurant POS', 'APP_ENV': 'production', 'APP_DEBUG': 'false',
+              'APP_URL': os.environ['APP_URL'], 'APP_LOCALE': 'ar',
+              'DB_HOST': 'localhost', 'DB_PORT': '3306', 'DB_DATABASE': os.environ['DB_DATABASE'],
+              'DB_USERNAME': os.environ['DB_USERNAME'], 'DB_PASSWORD': os.environ['DB_PASSWORD'], 'DB_READ_HOST': '',
+              'SESSION_DRIVER': 'database', 'SESSION_LIFETIME': '480', 'SESSION_COOKIE': 'pos_session',
+              'REGISTRATION_ENABLED': os.environ.get('REGISTRATION_ENABLED', 'true'),
+              'MAIL_DRIVER': 'smtp' if mail else 'log', 'MAIL_HOST': 'smtp.hostinger.com', 'MAIL_PORT': '465',
+              'MAIL_ENCRYPTION': 'ssl', 'MAIL_USERNAME': mail, 'MAIL_PASSWORD': os.environ.get('MAIL_PASSWORD', ''),
+              'MAIL_FROM_ADDRESS': mail, 'MAIL_FROM_NAME': 'Restaurant POS',
+          }
+          print('# Written by the Deploy workflow from GitHub secrets. Edit the secrets, not this file.')
+          for k, v in lines.items():
+              print(f'{k}={q(v)}')
+          PY
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-65002}" "$SSH_USER@$SSH_HOST" \
+            "umask 077 && cat > '$DEPLOY_PATH/.env.tmp' && mv '$DEPLOY_PATH/.env.tmp' '$DEPLOY_PATH/.env' && chmod 600 '$DEPLOY_PATH/.env'" < server.env
+          rm -f server.env
+
       - name: Run migrations
         if: steps.method.outputs.via == 'ssh' && inputs.run_migrations
         env:
@@ -106,7 +149,7 @@ jobs:
           PHP_BIN: ${{ secrets.HOSTINGER_PHP_BIN }}
         run: |
           ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-65002}" "$SSH_USER@$SSH_HOST" \
-            "cd '$DEPLOY_PATH' && ${PHP_BIN:-/opt/alt/php83/usr/bin/php} bin/console migrate"
+            "cd '$DEPLOY_PATH' && \$(for p in '$PHP_BIN' /opt/alt/php85/usr/bin/php /opt/alt/php84/usr/bin/php /opt/alt/php83/usr/bin/php php; do [ -n \"\$p\" ] && command -v \"\$p\" >/dev/null && echo \"\$p\" && break; done) bin/console migrate"
 
       - name: Server check
         if: steps.method.outputs.via == 'ssh'
@@ -117,7 +160,7 @@ jobs:
           PHP_BIN: ${{ secrets.HOSTINGER_PHP_BIN }}
         run: |
           ssh -i ~/.ssh/deploy_key -p "${SSH_PORT:-65002}" "$SSH_USER@$SSH_HOST" \
-            "cd '$DEPLOY_PATH' && ${PHP_BIN:-/opt/alt/php83/usr/bin/php} bin/console check"
+            "cd '$DEPLOY_PATH' && \$(for p in '$PHP_BIN' /opt/alt/php85/usr/bin/php /opt/alt/php84/usr/bin/php /opt/alt/php83/usr/bin/php php; do [ -n \"\$p\" ] && command -v \"\$p\" >/dev/null && echo \"\$p\" && break; done) bin/console check"
 
       - name: Remove the key
         if: always() && steps.method.outputs.via == 'ssh'

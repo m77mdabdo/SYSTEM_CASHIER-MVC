@@ -119,9 +119,21 @@ Secrets are never shown in logs and never stored in the repository.
    | `HOSTINGER_SSH_USER` | the username (`u123456789`) |
    | `HOSTINGER_SSH_KEY` | the whole content of the private file `hostinger_deploy` |
    | `HOSTINGER_DEPLOY_PATH` | `/home/u123456789/domains/your-domain.com/public_html` |
-   | `HOSTINGER_PHP_BIN` | optional, default `/opt/alt/php83/usr/bin/php` |
+   | `HOSTINGER_PHP_BIN` | optional; otherwise the newest of PHP 8.5 / 8.4 / 8.3 found on the server |
 
    Then delete the two key files from your computer.
+
+4. Optional, so the workflow also writes the server's `.env` (mode 600) on
+   every deploy, and you never edit it by hand:
+
+   | Secret | Value |
+   |---|---|
+   | `APP_URL` | `https://pos.your-domain.com` |
+   | `DB_DATABASE` / `DB_USERNAME` | from hPanel → Databases |
+   | `DB_PASSWORD` | the database password (the step runs only when this is set) |
+   | `MAIL_USERNAME` / `MAIL_PASSWORD` | optional, a Hostinger mailbox for "Forgot password" |
+
+   A repository *variable* `REGISTRATION_ENABLED=false` turns off public sign-up.
 
 The upload uses `rsync`: only changed files travel, files removed from the code
 are removed from the server, and the server's own files are never touched:
