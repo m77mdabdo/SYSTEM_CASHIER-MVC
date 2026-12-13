@@ -1,0 +1,9 @@
+/* 58 mm paper: narrower roll, slightly smaller type. Loaded after receipt.css. */
+body { font-size: 11px; }
+.receipt { width: 58mm; padding: 3mm 2mm; }
+h1 { font-size: 15px; }
+.big-number { font-size: 24px; }
+.totals .grand { font-size: 14px; }
+.lines th, .lines small { font-size: 10px; }
+.qr { width: 30mm; height: 30mm; }
+@page { size: 58mm auto; margin: 0; }

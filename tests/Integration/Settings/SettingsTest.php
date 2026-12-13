@@ -15,7 +15,7 @@ final class SettingsTest extends DatabaseTestCase
         return $overrides + [
             'name' => 'Saffron House', 'vat_number' => '310122393500003', 'phone' => '+966 11 222 3333',
             'address' => 'Olaya, Riyadh', 'currency' => 'SAR', 'tax_rate' => '15', 'prices_include_tax' => '1',
-            'timezone' => 'Asia/Riyadh', 'day_cutoff_hour' => '4', 'locale' => 'ar', 'receipt_footer' => 'Thanks!',
+            'timezone' => 'Asia/Riyadh', 'day_cutoff_hour' => '4', 'locale' => 'ar', 'receipt_footer' => 'Thanks!', 'receipt_width' => '80',
         ];
     }
 
@@ -43,6 +43,30 @@ final class SettingsTest extends DatabaseTestCase
         yield 'unknown timezone' => [['timezone' => 'Mars/Base'], 'timezone'];
         yield 'cut-off too late' => [['day_cutoff_hour' => '12'], 'day_cutoff_hour'];
         yield 'unknown currency' => [['currency' => 'BTC'], 'currency'];
+        yield 'unknown paper width' => [['receipt_width' => '72'], 'receipt_width'];
+    }
+
+    public function test_receipt_printer_settings_shape_the_receipt_and_the_pos(): void
+    {
+        $restaurant = $this->factory->restaurant();
+        $this->actingAs($this->factory->user($restaurant, 'owner'));
+        $item = $this->factory->item($restaurant, $this->factory->category($restaurant));
+        $order = $this->postJson('/pos/orders', [
+            'idempotency_key' => \App\Core\Support\Str::uuid(), 'type' => 'takeaway', 'payment_method' => 'card', 'items' => [['id' => $item, 'qty' => 1]],
+        ]);
+        $id = (int) json_decode($order->content(), true)['id'];
+
+        $receipt = $this->get("/orders/{$id}/receipt");
+        $this->assertStringNotContainsString('receipt-58.css', $receipt->content());
+        $this->assertSame('SAMEORIGIN', $receipt->header('X-Frame-Options'), 'The POS prints it in a hidden frame');
+        $this->assertStringContainsString("frame-ancestors 'self'", (string) $receipt->header('Content-Security-Policy'));
+        $this->assertSame('DENY', $this->get('/settings')->header('X-Frame-Options'), 'Every other page stays unframeable');
+        $this->assertStringContainsString('"auto_print":false', $this->get('/pos')->content());
+
+        $this->post('/settings', $this->form(['receipt_width' => '58', 'auto_print' => '1']));
+        $this->assertSame(['receipt_width' => 58, 'auto_print' => 1], array_map('intval', $this->db->selectOne('SELECT receipt_width, auto_print FROM restaurants') ?? []));
+        $this->assertStringContainsString('receipt-58.css', $this->get("/orders/{$id}/receipt")->content());
+        $this->assertStringContainsString('"auto_print":true', $this->get('/pos')->content());
     }
 
     /** @param array<string, string> $override */

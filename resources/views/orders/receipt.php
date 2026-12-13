@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e(__('orders.receipt')) ?> #<?= e($order->displayNumber()) ?></title>
     <link rel="stylesheet" href="<?= e(asset('css/receipt.css')) ?>">
+    <?php if ($restaurant->receiptWidth === 58): ?><link rel="stylesheet" href="<?= e(asset('css/receipt-58.css')) ?>"><?php endif ?>
 </head>
 <body>
 <div class="toolbar">

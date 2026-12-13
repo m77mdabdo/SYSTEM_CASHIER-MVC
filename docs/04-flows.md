@@ -119,7 +119,14 @@ sequenceDiagram
 
 Most polls are a primary-key read returning 304, which keeps a busy kitchen screen cheap. Server-Sent Events are the next step (see roadmap) without changing the version mechanism.
 
-## 5. Cancelling an order
+## 5. Cancelling or refunding an order
+
+An unpaid order is simply cancelled. A paid one (pending, preparing, ready or
+completed) is refunded in full: a `refunds` row records the cash and card
+parts and the shift that paid the cash out, which is the open shift on the
+refunding device's register (the order's own shift if that is still open and
+the device has no register). The drawer must hold the cash. Ingredients go
+back to stock only if the kitchen had not started (status `pending`).
 
 ```mermaid
 sequenceDiagram
@@ -137,7 +144,12 @@ sequenceDiagram
         C->>S: cancel(id, reason, user)
         S->>S: load order (tenant-scoped, FOR UPDATE)
         S->>S: OrderStatus::canTransitionTo(cancelled)?
-        S->>A: log("order.cancelled", order, {reason, total})
+        opt order is paid
+            S->>S: drawer of the refunding shift covers the cash part?
+            S->>S: insert refund (cash, card, shift)
+            S->>S: return stock if still pending
+        end
+        S->>A: log("order.cancelled" or "order.refunded", order, {reason, total})
         S-->>C: ok
         C-->>M: 302 back with flash
     end
@@ -145,7 +157,18 @@ sequenceDiagram
 
 ## 6. Receipt
 
-`GET /orders/{id}/receipt` renders an 80 mm print layout: restaurant name, VAT number, order number, date/time in the restaurant's zone, line items, subtotal, VAT, total, paid, change, and a ZATCA phase-1 QR code (TLV: seller name, VAT number, timestamp, total, VAT — base64). The page calls `window.print()` from its own script file.
+`GET /orders/{id}/receipt` renders an 80 mm (or 58 mm, per settings) print layout: restaurant name, VAT number, order number, date/time in the restaurant's zone, line items, subtotal, VAT, total, paid, change, and a ZATCA phase-1 QR code (TLV: seller name, VAT number, timestamp, total, VAT — base64). The page calls `window.print()` from its own script file. With "print after every payment" on, the POS loads it in a hidden same-origin frame (the receipt is the only page allowed to be framed, by this site only); Chrome started with `--kiosk-printing` then prints it without a dialog.
+
+### Offline counter sales
+
+If `POST /pos/orders` fails with no response (no network), a paid counter sale is
+stored in the browser (`localStorage`, per restaurant and user) with its
+idempotency key and the cashier gets the change to give. The POS retries every
+20 seconds and on the `online` event, oldest first. A retry of a sale the
+server did receive returns the existing order (200), so nothing is recorded
+twice. A refusal (an item removed, the shift closed) is kept and shown for a
+manager to resend or discard. Open tickets, payments of tickets and discounts
+still need the connection. The sale time is the time the server receives it.
 
 ## 7. Paired devices, PIN sign-in and shifts
 

@@ -29,7 +29,8 @@ final class SettingsService
 
     /**
      * @param array{name: string, vat_number: ?string, phone: ?string, address: ?string, currency: string,
-     *              tax_rate_bps: int, prices_include_tax: bool, timezone: string, day_cutoff_hour: int, locale: string, receipt_footer: ?string} $data
+     *              tax_rate_bps: int, prices_include_tax: bool, timezone: string, day_cutoff_hour: int, locale: string, receipt_footer: ?string,
+     *              receipt_width: int, auto_print: bool} $data
      */
     public function update(array $data): void
     {
@@ -40,6 +41,7 @@ final class SettingsService
             'prices_include_tax' => $current->pricesIncludeTax, 'timezone' => $current->timezone,
             'day_cutoff_hour' => $current->dayCutoffHour,
             'locale' => $current->locale, 'receipt_footer' => $current->receiptFooter,
+            'receipt_width' => $current->receiptWidth, 'auto_print' => $current->autoPrint,
         ];
 
         $changed = [];
