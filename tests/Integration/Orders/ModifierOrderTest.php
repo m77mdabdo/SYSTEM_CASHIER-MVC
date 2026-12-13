@@ -58,7 +58,11 @@ final class ModifierOrderTest extends DatabaseTestCase
         $line = $this->db->selectOne('SELECT unit_price_minor, quantity, line_total_minor, modifiers FROM order_items');
         $this->assertSame([3250, 3, 9750], [(int) $line['unit_price_minor'], (int) $line['quantity'], (int) $line['line_total_minor']]);
         $this->assertSame(
-            [['group' => 'Size', 'name' => 'Large', 'price_minor' => 500], ['group' => 'Extras', 'name' => 'Cheese', 'price_minor' => 300], ['group' => 'Extras', 'name' => 'Egg', 'price_minor' => 450]],
+            [
+                ['id' => $this->mod['Large'], 'group' => 'Size', 'name' => 'Large', 'price_minor' => 500],
+                ['id' => $this->mod['Cheese'], 'group' => 'Extras', 'name' => 'Cheese', 'price_minor' => 300],
+                ['id' => $this->mod['Egg'], 'group' => 'Extras', 'name' => 'Egg', 'price_minor' => 450],
+            ],
             json_decode((string) $line['modifiers'], true),
         );
 
@@ -116,5 +120,28 @@ final class ModifierOrderTest extends DatabaseTestCase
         $this->assertSame(['Burger'], array_column($grillView[0]['items'], 'name'));
         $this->assertSame(['Regular'], $grillView[0]['items'][0]['modifiers']);
         $this->assertCount(2, $feed("?station={$drinks}"));
+    }
+
+    public function test_options_change_stock_and_a_minus_never_goes_below_zero(): void
+    {
+        $this->post('/inventory', ['name' => 'Cheese slices', 'unit' => 'pcs']);
+        $this->post('/inventory', ['name' => 'Beef', 'unit' => 'g']);
+        [$slices, $beef] = array_map('intval', array_column($this->db->select('SELECT id FROM ingredients ORDER BY id'), 'id'));
+        $this->post("/inventory/recipes/{$this->burger}", ['ingredient_id' => (string) $beef, 'quantity' => '150']);
+        $this->post("/inventory/modifiers/{$this->mod['Large']}", ['ingredient_id' => (string) $beef, 'quantity' => '50']);
+        $this->post("/inventory/modifiers/{$this->mod['Cheese']}", ['ingredient_id' => (string) $slices, 'quantity' => '2']);
+        // A "minus" larger than what the burger has: the line uses none, never a negative amount.
+        $this->post("/inventory/modifiers/{$this->mod['Regular']}", ['ingredient_id' => (string) $beef, 'quantity' => '-500']);
+        $this->assertStringContainsString('-500', $this->get("/inventory/modifiers/{$this->mod['Regular']}")->content());
+
+        $this->assertSame(201, $this->order([
+            ['id' => $this->burger, 'qty' => 2, 'modifiers' => [$this->mod['Large'], $this->mod['Cheese']]],   // 200 g beef, 2 slices each
+            ['id' => $this->burger, 'qty' => 1, 'modifiers' => [$this->mod['Regular']]],                       // 0 g beef
+        ])->status());
+
+        $stock = fn (int $id): int => (int) $this->db->scalar('SELECT stock_milli FROM ingredients WHERE id = ?', [$id]);
+        $this->assertSame(-400_000, $stock($beef));
+        $this->assertSame(-4_000, $stock($slices));
+        $this->assertNotNull(json_decode((string) $this->db->scalar('SELECT modifiers FROM order_items LIMIT 1'), true)[0]['id'] ?? null, 'The snapshot keeps the option id');
     }
 }

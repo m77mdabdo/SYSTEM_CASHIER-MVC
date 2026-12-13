@@ -31,6 +31,7 @@
                                 <input class="input input--price num" id="mod-price-<?= $modifier->id ?>" name="price" inputmode="decimal" dir="ltr" value="<?= e(money($modifier->priceMinor, false)) ?>">
                                 <label class="checkbox"><input type="checkbox" name="is_available" value="1" <?= $modifier->isAvailable ? 'checked' : '' ?>> <?= e(__('catalog.available')) ?></label>
                                 <button class="btn btn--sm" type="submit"><?= e(__('common.save')) ?></button>
+                                <?php if (can('inventory.manage')): ?><a class="btn btn--sm btn--ghost" href="<?= e(url('/inventory/modifiers/' . $modifier->id)) ?>"><?= e(__('inventory.recipe')) ?></a><?php endif ?>
                                 <button class="btn btn--sm btn--ghost btn--icon" type="submit" form="delete-mod-<?= $modifier->id ?>" aria-label="<?= e(__('common.delete')) ?>"><?= icon('x', 'icon--sm') ?></button>
                             </form>
                             <form id="delete-mod-<?= $modifier->id ?>" method="post" action="<?= e(url('/catalog/modifiers/options/' . $modifier->id . '/delete')) ?>" hidden><?= csrf_field() ?></form>

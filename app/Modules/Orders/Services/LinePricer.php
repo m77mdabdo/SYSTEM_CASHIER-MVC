@@ -46,7 +46,7 @@ final class LinePricer
      * min/max rules; their prices come from the database like the item's.
      *
      * @param list<array{id: int, qty: int, note?: ?string, modifiers?: list<int>}> $requested
-     * @return list<array{menu_item_id: int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string, modifiers: list<array{group: string, name: string, price_minor: int}>, station_id: ?int}>
+     * @return list<array{menu_item_id: int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string, modifiers: list<array{id: int, group: string, name: string, price_minor: int}>, station_id: ?int}>
      */
     public function price(array $requested): array
     {
@@ -90,7 +90,7 @@ final class LinePricer
      * @param list<int>                 $groupIds groups offered on the item
      * @param array<int, ModifierGroup> $groups
      * @param list<int>                 $modifierIds
-     * @return list<array{group: string, name: string, price_minor: int}>
+     * @return list<array{id: int, group: string, name: string, price_minor: int}>
      */
     private function chooseModifiers(string $itemName, array $groupIds, array $groups, array $modifierIds): array
     {
@@ -106,7 +106,7 @@ final class LinePricer
                 if (isset($remaining[$modifier->id])) {
                     unset($remaining[$modifier->id]);
                     $picked++;
-                    $chosen[] = ['group' => $group->name, 'name' => $modifier->name, 'price_minor' => $modifier->priceMinor];
+                    $chosen[] = ['id' => $modifier->id, 'group' => $group->name, 'name' => $modifier->name, 'price_minor' => $modifier->priceMinor];
                 }
             }
             if ($picked < $group->minSelect || $picked > $group->maxSelect) {
