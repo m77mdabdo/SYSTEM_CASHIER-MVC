@@ -159,6 +159,19 @@ sequenceDiagram
 
 `GET /orders/{id}/receipt` renders an 80 mm (or 58 mm, per settings) print layout: restaurant name, VAT number, order number, date/time in the restaurant's zone, line items, subtotal, VAT, total, paid, change, and a ZATCA phase-1 QR code (TLV: seller name, VAT number, timestamp, total, VAT — base64). The page calls `window.print()` from its own script file. With "print after every payment" on, the POS loads it in a hidden same-origin frame (the receipt is the only page allowed to be framed, by this site only); Chrome started with `--kiosk-printing` then prints it without a dialog.
 
+### Receipt printer (ESC/POS)
+
+On a computer with Chrome or Edge, the POS connects to a USB or serial receipt
+printer through Web Serial (POS menu → Receipt printer; the browser remembers
+it). A receipt is fetched from `GET /orders/{id}/receipt.json` (the same
+content and QR as the printed page), drawn on a canvas 576 dots wide (384 for
+58 mm) and sent as an ESC/POS raster image (`GS v 0`), so Arabic prints
+shaped on any printer, followed by a feed and a partial cut (`GS V 66 3`).
+After a cash payment the drawer pin is pulsed (`ESC p 0 25 250`). Opening the
+drawer without a sale calls `POST /pos/drawer`, which writes `drawer.opened`
+to the audit log. With no printer connected, receipts use the browser's print
+window. The encoder is covered by `tests/js/escpos.test.mjs` (`node --test`).
+
 ### Offline counter sales
 
 If `POST /pos/orders` gets no response (no network), a paid counter sale is

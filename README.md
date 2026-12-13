@@ -39,15 +39,16 @@ Counter · Tables · Kitchen display · Shifts and cash drawer · VAT invoices w
 | **Payments** | Payment screen with keypad and quick notes. Cash, card or **split** across both, change shown live. Card pays an exact amount; cash covers the rest. |
 | **Discounts and voids** | Percent or amount discounts (taken before VAT) and voided lines with a reason. A cashier without the permission asks a manager, who approves with their PIN on the same screen; both names go to the audit log. |
 | **Kitchen display** | Live board (New → Preparing → Ready) with elapsed-time colours, rounds, modifiers and notes, optional chime. Each screen can follow one **station** (hot kitchen, cold bar…). Idle screens cost one primary-key read per poll (ETag / 304). |
-| **Refunds** | Paid orders, including finished ones, are refunded in full: cash from the drawer of the device doing it, the card part back to the card. A refund counts in the shift that paid it out, so closed shifts never change afterwards. |
-| **Offline sales** | When the connection drops, paid counter sales are kept on the device and sent when it is back, with the same idempotency key, so a sale the server already received is never recorded twice. |
-| **Inventory** | Ingredients in g, ml or pieces, a recipe per menu item, deliveries, waste and counts. Paid orders take their recipe out of stock; a refund before cooking puts it back. Low-stock alerts on the dashboard. |
+| **Refunds** | Refund a whole order or chosen items and quantities, at their share of what was paid (discount and VAT as on the invoice). Paid orders, including finished ones, can be refunded: cash from the drawer of the device doing it, the card part back to the card. A refund counts in the shift that paid it out, so closed shifts never change afterwards. |
+| **Offline sales** | When the connection drops, paid counter sales (with discounts) are kept on the device with their real time, a provisional receipt with the ZATCA QR prints from the POS, and the sale is sent when the connection is back, under the same idempotency key, so a sale the server already received is never recorded twice. |
+| **Inventory** | Ingredients in g, ml or pieces, a recipe per menu item and per option (extra cheese adds, "no onions" takes away), deliveries, waste and counts. Paid orders take their recipe out of stock; a refund before cooking puts it back. Low-stock alerts on the dashboard. |
 | **Customers** | The cashier types a phone number: a regular is recognised (name, visits, notes) or saved with the order. Managers see each customer's history and spend. |
 | **Shifts and cash** | Per-register shifts: opening float, paid in / paid out with reasons, **blind close** (the cashier counts without seeing the expected amount), over/short recorded. Printable **X** (mid-shift) and **Z** (closed) reports. |
 | **Devices and PIN** | A manager pairs a counter tablet once; staff then switch user on it with a 4–6 digit PIN. Devices can be linked to a register and unpaired at any time. |
 | **Menu** | Categories routed to kitchen stations, items with SKU and sold-out switch, modifier groups and options, audited price changes, dining tables. |
 | **Insights** | Dashboard compared with the same time yesterday, sales report for any range (gross, net, VAT, by day, by hour, top items, by cashier, cash vs card), shift history, CSV export. |
-| **Invoices** | 80 mm or 58 mm receipt, simplified tax invoice with ZATCA phase-1 TLV QR, issued at payment time. Optional printing after every payment, without opening a new tab. |
+| **Invoices** | 80 mm or 58 mm receipt, simplified tax invoice with ZATCA phase-1 TLV QR, issued at payment time. Credit note for every refund. |
+| **Receipt printer** | Connect a USB or serial ESC/POS printer once from the POS (Chrome or Edge, Web Serial). Receipts print straight to it as an image, so Arabic prints correctly on any model. The paper is cut and the cash drawer opens on cash payments; opening it without a sale is logged. Without a printer, the browser print window is used. |
 | **Accounts** | "Forgot password" by email (one-time link for one hour). Changing a password signs out every other device. |
 | **Business day** | The trading day ends at a configurable hour (default 04:00), so late-night service stays on one date. |
 | **Multi-tenant** | Any number of restaurants on one deployment, each with its own staff, menu, accent colour and logo. Data is isolated in every query and checked by tests. |
@@ -72,6 +73,10 @@ Counter · Tables · Kitchen display · Shifts and cash drawer · VAT invoices w
 <tr>
 <td><img src="docs/screenshots/inventory.png" alt="Inventory"><br><sub><b>Inventory</b> — stock on hand, value, low-stock alerts</sub></td>
 <td><img src="docs/screenshots/pos-offline.png" alt="Offline sale"><br><sub><b>Offline</b> — the sale is kept and sent when the connection is back</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/thermal-receipt.png" alt="Thermal receipt" width="280"><br><sub><b>Thermal printer</b> — the exact image sent to an 80 mm ESC/POS printer</sub></td>
+<td><img src="docs/screenshots/modifiers.png" alt="Modifier setup"><br><sub><b>Menu setup</b> — options with prices and stock effect</sub></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/dashboard.png" alt="Dashboard"><br><sub><b>Dashboard</b> — today vs. the same time yesterday</sub></td>

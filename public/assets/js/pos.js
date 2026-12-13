@@ -21,7 +21,7 @@
     const els = {
         grid: $('pos-grid'), rail: $('pos-categories'), search: $('pos-search'), lines: $('pos-lines'), sums: $('pos-sums'),
         number: $('pos-number'), where: $('pos-where'), setup: $('pos-setup'), dine: $('pos-dine'), table: $('pos-table'),
-        guests: $('pos-guests'), customer: $('pos-customer'), outbox: $('pos-outbox'), outboxLabel: $('pos-outbox-label'), phone: $('pos-phone'), customerHint: $('pos-customer-hint'), clear: $('pos-clear'), clearLabel: $('pos-clear-label'),
+        guests: $('pos-guests'), customer: $('pos-customer'), printerButton: $('pos-printer'), printerStatus: $('pos-printer-status'), outbox: $('pos-outbox'), outboxLabel: $('pos-outbox-label'), phone: $('pos-phone'), customerHint: $('pos-customer-hint'), clear: $('pos-clear'), clearLabel: $('pos-clear-label'),
         discount: $('pos-discount'), bill: $('pos-bill'), send: $('pos-send'), sendLabel: $('pos-send-label'),
         pay: $('pos-pay'), payTotal: $('pos-pay-total'), floor: $('pos-floor'), tickets: $('pos-tickets'), clock: $('pos-clock'),
     };
@@ -704,7 +704,8 @@
     };
     function showQueued(due, tenders, receipt) {
         const change = changeFor(due, tenders);
-        if (data.auto_print) printOfflineReceipt(receipt);
+        if (data.auto_print) printOfflineReceipt(receipt, { drawer: receipt.cash > 0 });
+        else if (receipt.cash > 0) kickDrawer();
         const print = h('button', { type: 'button', class: 'btn', onclick: () => printOfflineReceipt(receipt) }, icon('printer'), t('pos.print_offline'));
         const next = h('button', { type: 'button', class: 'btn btn--primary' }, t('pos.new_order'));
         const body = h('div', { class: 'done' },
@@ -805,8 +806,34 @@
     const pad = (n) => String(n).padStart(2, '0');
     const stamp = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
+    /** The offline receipt in the shape the thermal printer driver draws. */
+    function offlineReceiptData(r) {
+        const rc = data.receipt;
+        const totals = [];
+        if (r.discount) totals.push([t('pos.discount'), `-${money(r.discount)}`, false]);
+        totals.push([t('pos.subtotal'), money(r.subtotal), false], [t('pos.vat'), money(r.tax), false], [t('pos.total'), cur(r.total), true]);
+        if (r.cash) totals.push([t('pos.paid_cash'), money(r.cash), false]);
+        if (r.card) totals.push([t('pos.paid_card'), money(r.card), false]);
+        if (r.change) totals.push([t('pos.change_label'), money(r.change), false]);
+        return {
+            width: rc.width,
+            rtl: document.documentElement.dir === 'rtl',
+            header: [rc.name, rc.address, rc.phone, rc.vat_number ? `${t('pos.vat_number')}: ${rc.vat_number}` : null].filter(Boolean),
+            title: t('pos.offline_receipt_title'),
+            big: r.ref,
+            meta: [[t('pos.offline_receipt_ref'), r.ref], ['', stamp(r.at)]],
+            lines: r.lines.map((l) => ({ name: l.name, detail: l.mods.join(' · '), qty: l.qty, total: money(l.total) })),
+            totals,
+            qr: rc.vat_number ? zatcaPayload(r.total, r.tax, r.at) : null,
+            notes: [t('pos.offline_receipt_note'), rc.footer].filter(Boolean),
+        };
+    }
+
     /** A provisional receipt printed from this page, so it works with no connection at all. */
-    function printOfflineReceipt(r) {
+    async function printOfflineReceipt(r, { drawer = false } = {}) {
+        if (printer?.connected) {
+            try { await printer.print(offlineReceiptData(r), { drawer }); return; } catch { toast(t('pos.printer_failed'), 'error'); }
+        }
         const rc = data.receipt;
         const row = (label, value, cls = '') => h('div', { class: `offline-receipt__row ${cls}` }, h('span', {}, label), h('bdi', { dir: 'ltr' }, value));
         let qr = null;
@@ -840,6 +867,81 @@
         window.print();
     }
 
+    // ------------------------------------------------------------ receipt printer (ESC/POS over Web Serial)
+    const printer = window.EscPos ? new window.EscPos.Printer(data.printer_key) : null;
+
+    /** The server's receipt to the thermal printer when one is connected, else the browser's print. */
+    async function printOrder(order, { drawer = false } = {}) {
+        if (printer?.connected) {
+            try {
+                const { data: receipt } = await api(data.urls.receipt_data.replace('__ID__', String(order.id)));
+                await printer.print(receipt, { drawer });
+                return;
+            } catch {
+                toast(t('pos.printer_failed'), 'error', 6000);
+            }
+        }
+        printReceipt(order.receipt_url);
+    }
+
+    async function kickDrawer() {
+        if (!printer?.connected || !printer.settings.drawer) return;
+        try { await printer.openDrawer(); } catch { toast(t('pos.printer_failed'), 'error'); }
+    }
+
+    function renderPrinter() {
+        els.printerStatus.textContent = printer?.connected ? t('pos.printer_connected') : t('pos.printer_none');
+    }
+
+    function printerDialog() {
+        const body = h('div', { class: 'stack' });
+        const close = h('button', { type: 'button', class: 'btn' }, t('pos.cancel'));
+        const d = dialog('', t('pos.printer_title'), body, [close]);
+        close.addEventListener('click', () => d.close());
+        const draw = () => {
+            if (!printer || !window.EscPos.Printer.supported()) {
+                body.replaceChildren(h('p', {}, t('pos.printer_unsupported')));
+                return;
+            }
+            const baud = h('select', { class: 'select', id: 'printer-baud', onchange: () => { printer.settings.baud = Number(baud.value); printer.save(); } },
+                [9600, 19200, 38400, 57600, 115200].map((b) => h('option', { value: String(b), selected: printer.settings.baud === b }, String(b))));
+            const toggle = (key, label) => h('label', { class: 'checkbox' },
+                h('input', { type: 'checkbox', checked: !!printer.settings[key], onchange: (e) => { printer.settings[key] = e.target.checked; printer.save(); } }), h('span', {}, label));
+            const busyAction = (label, cls, fn) => h('button', { type: 'button', class: `btn ${cls}`, onclick: async (e) => {
+                e.target.disabled = true;
+                try { await fn(); } catch (error) { if (error?.name !== 'NotFoundError') toast(t('pos.printer_failed'), 'error'); }
+                e.target.disabled = false;
+                renderPrinter(); draw();
+            } }, label);
+            body.replaceChildren(
+                h('p', { class: printer.connected ? 'printer-state printer-state--ok' : 'printer-state' }, icon('printer'), printer.connected ? t('pos.printer_connected') : t('pos.printer_none')),
+                h('p', { class: 'muted small' }, t('pos.printer_hint')),
+                h('div', { class: 'field' }, h('label', { class: 'label', for: 'printer-baud' }, t('pos.printer_baud')), baud),
+                toggle('cut', t('pos.printer_cut')),
+                toggle('drawer', t('pos.printer_drawer')),
+                h('div', { class: 'row-actions' },
+                    printer.connected
+                        ? busyAction(t('pos.printer_forget'), '', () => printer.forget())
+                        : busyAction(t('pos.printer_connect'), 'btn--primary', () => printer.choose()),
+                    printer.connected ? busyAction(t('pos.printer_test'), '', () => printer.print(testReceipt())) : null,
+                    printer.connected ? busyAction(t('pos.printer_open_drawer'), '', async () => {
+                        await printer.openDrawer();
+                        try { await api(data.urls.drawer, { method: 'POST', body: { reason: 'no sale' } }); } catch { /* logged when online */ }
+                    }) : null));
+        };
+        draw();
+    }
+
+    function testReceipt() {
+        const rc = data.receipt;
+        return {
+            width: rc.width, rtl: document.documentElement.dir === 'rtl',
+            header: [rc.name], title: t('pos.printer_test'), big: '123', meta: [['', stamp(new Date())]],
+            lines: [{ name: 'شاورما دجاج — Chicken shawarma', detail: 'جبنة · Cheese', qty: 2, total: '23.00' }],
+            totals: [[t('pos.total'), cur(2300), true]], qr: 'TEST', notes: [rc.footer || ''],
+        };
+    }
+
     /** Prints the receipt in a hidden frame (no new tab); the page prints itself when loaded. */
     function printReceipt(url) {
         const frame = h('iframe', { class: 'print-frame', src: `${url}?print=1`, title: t('pos.print'), tabindex: '-1', 'aria-hidden': 'true' });
@@ -848,8 +950,10 @@
     }
 
     function showDone(order) {
-        if (data.auto_print) printReceipt(order.receipt_url);
-        const print = h('a', { class: 'btn', href: `${order.receipt_url}?print=1`, target: '_blank', rel: 'noopener' }, icon('printer'), t('pos.print'));
+        const cash = (order.cash_minor ?? 0) > 0;
+        if (data.auto_print) printOrder(order, { drawer: cash });
+        else if (cash) kickDrawer();
+        const print = h('button', { type: 'button', class: 'btn', onclick: () => printOrder(order) }, icon('printer'), t('pos.print'));
         const next = h('button', { type: 'button', class: 'btn btn--primary' }, t('pos.new_order'));
         const body = h('div', { class: 'done' },
             h('span', { class: 'stub' }, h('span', { class: 'stub__number' }, `#${order.number}`)),
@@ -1003,6 +1107,9 @@
     setInterval(() => { if (!document.hidden) refreshTickets(); }, 15000);
 
     els.outbox.addEventListener('click', showOutbox);
+    els.printerButton?.addEventListener('click', () => { document.querySelector('.pbar__menu')?.removeAttribute('open'); printerDialog(); });
+    printer?.restore().then(renderPrinter);
+    renderPrinter();
     window.addEventListener('online', flushOutbox);
     setInterval(flushOutbox, 20000);
 

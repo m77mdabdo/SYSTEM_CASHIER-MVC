@@ -55,6 +55,7 @@ echo preg_replace('/^<svg [^>]*>/', '<svg xmlns="http://www.w3.org/2000/svg" cla
                 <a href="<?= e(url('/orders')) ?>" data-full><?= icon('receipt', 'icon--sm') ?><?= e(__('nav.orders')) ?></a>
                 <?php if (can('kitchen.view')): ?><a href="<?= e(url('/kitchen')) ?>" data-full><?= icon('chef-hat', 'icon--sm') ?><?= e(__('nav.kitchen')) ?></a><?php endif ?>
                 <a href="<?= e(url('/shift')) ?>" data-full><?= icon('wallet', 'icon--sm') ?><?= e(__('shifts.title')) ?></a>
+                <button type="button" id="pos-printer"><?= icon('printer', 'icon--sm') ?><span><?= e(__('pos.printer_title')) ?> · <span id="pos-printer-status"></span></span></button>
                 <?php if (can('dashboard.view')): ?><a href="<?= e(url('/dashboard')) ?>" data-full><?= icon('layout-dashboard', 'icon--sm') ?><?= e(__('pos.back_office')) ?></a><?php endif ?>
                 <form method="post" action="<?= e(url('/locale')) ?>">
                     <?= csrf_field() ?>
@@ -78,6 +79,7 @@ echo preg_replace('/^<svg [^>]*>/', '<svg xmlns="http://www.w3.org/2000/svg" cla
 <?= json_script('i18n', $jsData + ($jsStrings ?? [])) ?>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
 <script src="<?= e(asset('js/vendor/qrcode.js')) ?>" defer></script>
+<script src="<?= e(asset('js/escpos.js')) ?>" defer></script>
 <script src="<?= e(asset('js/pos.js')) ?>" defer></script>
 </body>
 </html>

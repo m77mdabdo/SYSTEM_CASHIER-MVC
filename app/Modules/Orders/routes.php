@@ -21,6 +21,7 @@ return static function (Router $router): void {
             $router->post('/pos/tickets/{id}/discount', [TicketController::class, 'discount'], 'pos.tickets.discount');
             $router->post('/pos/tickets/{id}/pay', [TicketController::class, 'pay'], 'pos.tickets.pay');
             $router->get('/pos/approvers', [TicketController::class, 'approvers'], 'pos.approvers');
+            $router->post('/pos/drawer', [PosController::class, 'drawer'], 'pos.drawer');
             $router->post('/orders/{id}/complete', [OrderController::class, 'complete'], 'orders.complete');
         });
 
@@ -28,6 +29,7 @@ return static function (Router $router): void {
             $router->get('/orders', [OrderController::class, 'index'], 'orders.index');
             $router->get('/orders/{id}', [OrderController::class, 'show'], 'orders.show');
             $router->get('/orders/{id}/receipt', [ReceiptController::class, 'show'], 'orders.receipt');
+            $router->get('/orders/{id}/receipt.json', [ReceiptController::class, 'data'], 'orders.receipt.data');
         });
 
         $router->post('/orders/{id}/cancel', [OrderController::class, 'cancel'], 'orders.cancel')
