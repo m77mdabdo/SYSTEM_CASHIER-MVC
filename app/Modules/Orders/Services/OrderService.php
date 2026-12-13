@@ -9,6 +9,7 @@ use App\Core\Exceptions\DomainException;
 use App\Core\Exceptions\NotFoundException;
 use App\Core\Support\Clock;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Inventory\Services\StockService;
 use App\Modules\Orders\Domain\Order;
 use App\Modules\Orders\Domain\OrderStatus;
 use App\Modules\Orders\Domain\OrderType;
@@ -40,6 +41,7 @@ final class OrderService
         private Clock $clock,
         private RefundRepository $refunds,
         private ShiftRepository $shifts,
+        private StockService $stock,
     ) {
     }
 
@@ -130,6 +132,9 @@ final class OrderService
             ]), $lines);
 
             $this->restaurants->bumpKitchenVersion($restaurant->id);
+            if ($payment !== null) {
+                $this->stock->consumeOrder($id, $cashier->id);
+            }
 
             return $this->orders->find($id) ?? throw new \LogicException('Order vanished after insert.');
         });
@@ -171,6 +176,10 @@ final class OrderService
                     $this->assertDrawerCovers($shiftId, $order->cashMinor);
                 }
                 $refund = $this->refunds->insert($order->id, $shiftId, $order->cashMinor, $order->cardMinor, $reason, $by->id, $now);
+                // Nothing was cooked yet, so the ingredients go back on the shelf.
+                if ($order->status === OrderStatus::Pending) {
+                    $this->stock->returnOrder($order->id, $by->id);
+                }
             }
             $cancelled = $this->transition($order, OrderStatus::Cancelled, $by->id, $reason);
 

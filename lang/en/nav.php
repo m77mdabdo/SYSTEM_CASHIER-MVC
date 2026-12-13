@@ -19,6 +19,7 @@ return [
     'shifts' => 'Shifts',
     'modifiers' => 'Modifiers',
     'stations' => 'Stations',
+    'inventory' => 'Inventory',
     'devices' => 'Devices',
     'lock' => 'Switch user',
     'logout' => 'Log out',

@@ -56,6 +56,7 @@
                         </td>
                         <td class="actions">
                             <a class="btn btn--sm" href="<?= e(url('/catalog/items/' . $item->id . '/edit')) ?>"><?= e(__('common.edit')) ?></a>
+                            <?php if (can('inventory.manage')): ?><a class="btn btn--sm" href="<?= e(url('/inventory/recipes/' . $item->id)) ?>"><?= e(__('inventory.recipe')) ?></a><?php endif ?>
                             <form method="post" action="<?= e(url('/catalog/items/' . $item->id . '/delete')) ?>" data-confirm="<?= e(__('catalog.delete_item_confirm', ['name' => $item->name])) ?>" data-confirm-label="<?= e(__('common.delete')) ?>">
                                 <?= csrf_field() ?>
                                 <button class="btn btn--sm btn--danger btn--icon" type="submit" aria-label="<?= e(__('common.delete')) ?>"><?= icon('trash-2', 'icon--sm') ?></button>

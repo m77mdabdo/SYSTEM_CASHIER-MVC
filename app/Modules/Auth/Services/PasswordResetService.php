@@ -73,7 +73,7 @@ final class PasswordResetService
 
         $locale = $user->locale ?? $this->translator->locale();
         $link = rtrim((string) $this->config->get('app.url'), '/') . '/reset-password/' . $token;
-        $vars = ['name' => $user->name, 'app' => (string) $this->config->get('app.name'), 'link' => $link, 'minutes' => intdiv(self::TTL_SECONDS, 60)];
+        $vars = ['name' => $user->name, 'app' => $restaurant->name, 'link' => $link, 'minutes' => intdiv(self::TTL_SECONDS, 60)];
 
         try {
             $this->mailer->send(new Message(

@@ -105,6 +105,7 @@ final class DemoSeeder
         $count = $this->seedOrders($staff['cashier'], $itemIds, $tableIds);
         $out("{$count} orders created over the last 14 days.");
         $this->seedModifiers($restaurantId, $byName);
+        $this->seedInventory($restaurantId, $byName, $staff['manager']);
         $out('Sign in with owner@demo.test / ' . self::PASSWORD);
     }
 
@@ -135,6 +136,45 @@ final class DemoSeeder
             }
             foreach ($on as $item) {
                 $this->db->insert('INSERT INTO menu_item_modifier_groups (menu_item_id, modifier_group_id, sort_order) VALUES (?, ?, ?)', [$items[$item], $groupId, $order]);
+            }
+        }
+    }
+
+    /**
+     * A few ingredients with recipes and a first delivery. Added after the past
+     * orders, so stock starts from the delivery and moves with today's sales.
+     *
+     * @param array<string, int> $items menu item ids by name
+     */
+    private function seedInventory(int $restaurantId, array $items, int $managerId): void
+    {
+        // name => [unit, delivered, alert below, cost per kg / litre / piece in halalas, recipes (item => per portion)]
+        $ingredients = [
+            'دجاج متبّل' => ['g', 12_000, 3_000, 2_800, ['شاورما دجاج' => 120, 'زنجر' => 150]],
+            'لحم متبّل' => ['g', 8_000, 2_000, 5_200, ['شاورما لحم' => 120, 'برجر لحم' => 150]],
+            'خبز صاج' => ['pcs', 150, 40, 50, ['شاورما دجاج' => 1, 'شاورما لحم' => 1, 'فلافل' => 1]],
+            'خبز برجر' => ['pcs', 25, 30, 120, ['برجر لحم' => 1, 'زنجر' => 1]],
+            'برتقال' => ['g', 9_000, 4_000, 650, ['عصير برتقال طازج' => 350]],
+        ];
+        $now = date('Y-m-d H:i:s');
+        foreach ($ingredients as $name => [$unit, $delivered, $low, $cost, $recipes]) {
+            $id = $this->db->insert(
+                'INSERT INTO ingredients (restaurant_id, name, unit, low_milli, cost_minor) VALUES (?, ?, ?, ?, ?)',
+                [$restaurantId, $name, $unit, $low * 1000, $cost],
+            );
+            $this->db->execute('UPDATE ingredients SET stock_milli = ? WHERE id = ?', [$delivered * 1000, $id]);
+            $this->db->insert(
+                'INSERT INTO stock_movements (restaurant_id, ingredient_id, type, qty_milli, balance_milli, note, user_id, created_at)
+                 VALUES (?, ?, \'purchase\', ?, ?, ?, ?, ?)',
+                [$restaurantId, $id, $delivered * 1000, $delivered * 1000, 'المورّد', $managerId, $now],
+            );
+            foreach ($recipes as $item => $qty) {
+                if (isset($items[$item])) {
+                    $this->db->insert(
+                        'INSERT INTO recipe_lines (menu_item_id, ingredient_id, restaurant_id, qty_milli) VALUES (?, ?, ?, ?)',
+                        [$items[$item], $id, $restaurantId, $qty * 1000],
+                    );
+                }
             }
         }
     }

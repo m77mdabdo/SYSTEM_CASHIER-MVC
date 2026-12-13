@@ -14,6 +14,7 @@ $nav = [
         ['/catalog/categories', 'layers', 'nav.categories', 'catalog.manage', false],
         ['/catalog/modifiers', 'list-plus', 'nav.modifiers', 'catalog.manage', false],
         ['/catalog/stations', 'flame', 'nav.stations', 'catalog.manage', false],
+        ['/inventory', 'package', 'nav.inventory', 'inventory.manage', false],
         ['/tables', 'armchair', 'nav.tables', 'tables.manage', false],
     ]],
     ['label' => 'nav.group_business', 'items' => [
