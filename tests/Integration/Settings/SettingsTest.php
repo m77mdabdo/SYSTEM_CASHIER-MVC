@@ -109,4 +109,32 @@ final class SettingsTest extends DatabaseTestCase
 
         $this->assertSame([1500, 500], array_map('intval', array_column($this->db->select('SELECT tax_rate_bps FROM orders ORDER BY id'), 'tax_rate_bps')));
     }
+
+    public function test_the_thermal_printer_gets_the_same_receipt_as_json_and_drawer_opens_are_logged(): void
+    {
+        $restaurant = $this->factory->restaurant();
+        $this->db->execute('UPDATE restaurants SET vat_number = ? WHERE id = ?', ['310122393500003', $restaurant->id]);
+        $this->actingAs($this->factory->user($restaurant, 'cashier'));
+        $item = $this->factory->item($restaurant, $this->factory->category($restaurant), 'Shawarma', 1150);
+        $order = json_decode($this->postJson('/pos/orders', [
+            'idempotency_key' => \App\Core\Support\Str::uuid(), 'type' => 'takeaway', 'payment_method' => 'cash', 'paid' => '50',
+            'items' => [['id' => $item, 'qty' => 2]],
+        ])->content(), true);
+        $this->assertSame(2300, $order['cash_minor']);
+
+        $data = json_decode($this->get("/orders/{$order['id']}/receipt.json", [], ['Accept' => 'application/json'])->content(), true);
+        $this->assertSame(80, $data['width']);
+        $this->assertSame('#' . str_pad((string) $order['number'], 3, '0', STR_PAD_LEFT), $data['big']);
+        $this->assertSame([['name' => 'Shawarma', 'detail' => '', 'qty' => 2, 'total' => '23.00']], $data['lines']);
+        $this->assertTrue($data['cash']);
+        $fields = \App\Modules\Orders\Services\ZatcaQr::decode($data['qr']);
+        $this->assertSame(['310122393500003', '23.00'], [$fields[2], $fields[4]], 'Same QR as the printed page');
+        $this->assertContains(['Change', '27.00', false], $data['totals']);
+
+        $this->assertSame(200, $this->postJson('/pos/drawer', ['reason' => 'no sale'])->status());
+        $this->assertSame(1, (int) $this->db->scalar("SELECT COUNT(*) FROM audit_logs WHERE action = 'drawer.opened'"));
+
+        $this->actingAs($this->factory->user($this->factory->restaurant(['slug' => 'other']), 'owner'));
+        $this->assertSame(404, $this->get("/orders/{$order['id']}/receipt.json", [], ['Accept' => 'application/json'])->status());
+    }
 }

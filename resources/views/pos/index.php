@@ -32,6 +32,7 @@ $data = [
     'icons' => url('assets/img/icons.svg'),
     'storage_key' => 'pos.draft.' . $restaurant->id . '.' . auth()->id,
     'outbox_key' => 'pos.outbox.' . $restaurant->id . '.' . auth()->id,
+    'printer_key' => 'pos.printer.' . $restaurant->id,
     'auto_print' => $restaurant->autoPrint,
     // What a receipt printed offline needs (the server one has the order number and is final).
     'receipt' => [
@@ -44,6 +45,8 @@ $data = [
         'tickets' => url('/pos/tickets'),
         'approvers' => url('/pos/approvers'),
         'customers' => url('/pos/customers'),
+        'receipt_data' => url('/orders/__ID__/receipt.json'),
+        'drawer' => url('/pos/drawer'),
     ],
 ];
 foreach (['add_items', 'empty_cart', 'pay', 'paying', 'change_due', 'order_placed', 'print', 'new_order', 'clear', 'clear_confirm',
@@ -56,7 +59,9 @@ foreach (['add_items', 'empty_cart', 'pay', 'paying', 'change_due', 'order_place
     'unsent', 'discard_changes', 'change_label', 'table_required', 'pay_later', 'seats', 'no_approvers', 'phone', 'customer_returning', 'customer_new',
     'outbox_pending', 'outbox_failed', 'outbox_title', 'outbox_saved', 'outbox_saved_hint', 'outbox_sent', 'outbox_retry',
     'outbox_discard', 'outbox_discard_confirm', 'outbox_waiting', 'offline_receipt_title', 'offline_receipt_ref', 'offline_receipt_note',
-    'vat_number', 'qty', 'paid_cash', 'paid_card', 'print_offline'] as $key) {
+    'vat_number', 'qty', 'paid_cash', 'paid_card', 'print_offline', 'printer_title', 'printer_connected', 'printer_none',
+    'printer_connect', 'printer_forget', 'printer_test', 'printer_baud', 'printer_cut', 'printer_drawer', 'printer_open_drawer',
+    'printer_unsupported', 'printer_failed', 'printer_hint'] as $key) {
     $data['strings']['pos.' . $key] = __('pos.' . $key, ['rate' => $restaurant->taxRatePercent()]);
 }
 $this->share('jsStrings', $data['strings']);

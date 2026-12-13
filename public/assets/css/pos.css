@@ -269,3 +269,8 @@ button.pbar__chip { background: transparent; font: inherit; cursor: pointer; }
     .offline-receipt__qr { display: block; width: 32mm; height: 32mm; margin: 8px auto 4px; image-rendering: pixelated; }
     .offline-receipt__note { margin-top: 6px !important; font-size: 10px; }
 }
+
+/* ---- Receipt printer dialog */
+.printer-state { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 500; color: var(--text-2); }
+.printer-state--ok { color: var(--ok, #1a7f4b); }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }

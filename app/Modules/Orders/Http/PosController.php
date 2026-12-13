@@ -11,6 +11,7 @@ use App\Core\Support\Clock;
 use App\Core\Support\Money;
 use App\Core\Validation\Validator;
 use App\Core\View\View;
+use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Auth\Services\Auth;
 use App\Modules\Catalog\Repositories\CategoryRepository;
 use App\Modules\Catalog\Repositories\MenuItemRepository;
@@ -37,6 +38,7 @@ final class PosController
         private ShiftService $shifts,
         private ModifierRepository $modifiers,
         private Clock $clock,
+        private AuditLogger $audit,
     ) {
     }
 
@@ -107,6 +109,16 @@ final class PosController
         $result = $this->orders->place($this->auth->userOrFail(), $input);
 
         return new JsonResponse(self::present($result['order']), $result['created'] ? 201 : 200);
+    }
+
+    /** POST /pos/drawer : the cashier opened the drawer without a sale; it is logged, like on any till. */
+    public function drawer(Request $request): JsonResponse
+    {
+        $input = $this->validator->validate($request->all(), ['reason' => 'nullable|string|max:120']);
+        $shift = $this->shifts->currentFor($this->terminals->current($request));
+        $this->audit->log('drawer.opened', 'shift', $shift?->id, ['reason' => $input['reason'] ?? null]);
+
+        return new JsonResponse(['ok' => true]);
     }
 
     /** An offline sale's own time: an ISO 8601 instant in the last 48 hours (5 minutes of clock skew allowed). */
@@ -198,6 +210,7 @@ final class PosController
             'total_minor' => $order->totalMinor,
             'paid_minor' => $order->paidMinor,
             'change_minor' => $order->changeMinor,
+            'cash_minor' => $order->cashMinor,
             'receipt_url' => url('/orders/' . $order->id . '/receipt'),
         ];
     }

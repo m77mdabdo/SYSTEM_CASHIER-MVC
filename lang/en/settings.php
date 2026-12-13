@@ -26,7 +26,7 @@ return [
     'width_80' => '80 mm (most counters)',
     'width_58' => '58 mm (small printers)',
     'auto_print' => 'Print the receipt after every payment',
-    'auto_print_hint' => 'To print without the print window, open the POS in Chrome started with --kiosk-printing and set the receipt printer as the default printer. Most printers open the cash drawer on each print when "open drawer" is turned on in their driver.',
+    'auto_print_hint' => 'Best: connect the receipt printer from the POS (menu → Receipt printer) in Chrome or Edge. Receipts then print straight to it, the paper is cut and the cash drawer opens on cash payments, with no print window. Without it, receipts open in the browser print window.',
     'receipt_footer' => 'Receipt footer',
     'brand' => 'Brand',
     'brand_hint' => 'Your colour and logo appear on every screen, the receipt and the call screen',
