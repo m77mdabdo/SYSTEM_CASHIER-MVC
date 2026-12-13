@@ -171,19 +171,12 @@ final class IngredientRepository
     public function usageForOrder(int $orderId): array
     {
         $rows = $this->db->select(
-            'SELECT r.ingredient_id, SUM(r.qty_milli * oi.quantity) AS used
-             FROM order_items oi
-             JOIN recipe_lines r ON r.menu_item_id = oi.menu_item_id AND r.restaurant_id = oi.restaurant_id
-             WHERE oi.order_id = ? AND oi.restaurant_id = ? AND oi.voided_at IS NULL
-             GROUP BY r.ingredient_id ORDER BY r.ingredient_id',
+            'SELECT id, menu_item_id, quantity, modifiers FROM order_items
+             WHERE order_id = ? AND restaurant_id = ? AND voided_at IS NULL ORDER BY id',
             [$orderId, $this->tenant->id()],
         );
-        $usage = [];
-        foreach ($rows as $row) {
-            $usage[(int) $row['ingredient_id']] = (int) $row['used'];
-        }
 
-        return $usage;
+        return $this->usage(array_map(static fn (array $r): array => $r + ['use_qty' => (int) $r['quantity']], $rows));
     }
 
     /**
@@ -194,21 +187,119 @@ final class IngredientRepository
      */
     public function usageForLines(int $orderId, array $lines): array
     {
-        $usage = [];
+        $qty = [];
         foreach ($lines as $line) {
-            $rows = $this->db->select(
-                'SELECT r.ingredient_id, r.qty_milli FROM order_items oi
-                 JOIN recipe_lines r ON r.menu_item_id = oi.menu_item_id AND r.restaurant_id = oi.restaurant_id
-                 WHERE oi.id = ? AND oi.order_id = ? AND oi.restaurant_id = ?',
-                [$line['order_item_id'], $orderId, $this->tenant->id()],
-            );
-            foreach ($rows as $row) {
-                $usage[(int) $row['ingredient_id']] = ($usage[(int) $row['ingredient_id']] ?? 0) + (int) $row['qty_milli'] * $line['quantity'];
+            $qty[$line['order_item_id']] = ($qty[$line['order_item_id']] ?? 0) + $line['quantity'];
+        }
+        if ($qty === []) {
+            return [];
+        }
+        $rows = $this->db->select(
+            'SELECT id, menu_item_id, quantity, modifiers FROM order_items
+             WHERE order_id = ? AND restaurant_id = ? AND id IN (' . Connection::placeholders(count($qty)) . ') ORDER BY id',
+            [$orderId, $this->tenant->id(), ...array_keys($qty)],
+        );
+
+        return $this->usage(array_map(static fn (array $r): array => $r + ['use_qty' => $qty[(int) $r['id']] ?? 0], $rows));
+    }
+
+    /**
+     * Per line: the item's recipe plus its options' recipes (which may take some
+     * away), floored at zero per ingredient, times the quantity used.
+     *
+     * @param list<array<string, mixed>> $rows order_items rows with use_qty
+     * @return array<int, int>
+     */
+    private function usage(array $rows): array
+    {
+        $itemIds = [];
+        $modifierIds = [];
+        foreach ($rows as $i => $row) {
+            $itemIds[] = (int) $row['menu_item_id'];
+            $mods = json_decode((string) ($row['modifiers'] ?? '[]'), true);
+            $rows[$i]['modifier_ids'] = array_values(array_filter(array_map(
+                static fn ($m): int => is_array($m) ? (int) ($m['id'] ?? 0) : 0,
+                is_array($mods) ? $mods : [],
+            )));
+            array_push($modifierIds, ...$rows[$i]['modifier_ids']);
+        }
+        $itemRecipes = $this->recipeMap('recipe_lines', 'menu_item_id', array_values(array_unique(array_filter($itemIds))));
+        $modifierRecipes = $this->recipeMap('modifier_recipe_lines', 'modifier_id', array_values(array_unique($modifierIds)));
+
+        $usage = [];
+        foreach ($rows as $row) {
+            $perPortion = $itemRecipes[(int) $row['menu_item_id']] ?? [];
+            foreach ($row['modifier_ids'] as $modifierId) {
+                foreach ($modifierRecipes[$modifierId] ?? [] as $ingredientId => $milli) {
+                    $perPortion[$ingredientId] = ($perPortion[$ingredientId] ?? 0) + $milli;
+                }
+            }
+            foreach ($perPortion as $ingredientId => $milli) {
+                if ($milli > 0 && $row['use_qty'] > 0) {
+                    $usage[$ingredientId] = ($usage[$ingredientId] ?? 0) + $milli * $row['use_qty'];
+                }
             }
         }
         ksort($usage);
 
         return $usage;
+    }
+
+    /**
+     * @param list<int> $ids
+     * @return array<int, array<int, int>> owner id => [ingredient id => milli]
+     */
+    private function recipeMap(string $table, string $column, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $rows = $this->db->select(
+            "SELECT {$column} AS owner, ingredient_id, qty_milli FROM {$table}
+             WHERE restaurant_id = ? AND {$column} IN (" . Connection::placeholders(count($ids)) . ')',
+            [$this->tenant->id(), ...$ids],
+        );
+        $map = [];
+        foreach ($rows as $row) {
+            $map[(int) $row['owner']][(int) $row['ingredient_id']] = (int) $row['qty_milli'];
+        }
+
+        return $map;
+    }
+
+    /** @return list<array{ingredient_id: int, name: string, unit: string, qty_milli: int}> */
+    public function modifierRecipe(int $modifierId): array
+    {
+        $rows = $this->db->select(
+            'SELECT r.ingredient_id, i.name, i.unit, r.qty_milli FROM modifier_recipe_lines r
+             JOIN ingredients i ON i.id = r.ingredient_id
+             WHERE r.modifier_id = ? AND r.restaurant_id = ? ORDER BY i.name',
+            [$modifierId, $this->tenant->id()],
+        );
+
+        return array_map(static fn (array $r): array => [
+            'ingredient_id' => (int) $r['ingredient_id'],
+            'name' => (string) $r['name'],
+            'unit' => (string) $r['unit'],
+            'qty_milli' => (int) $r['qty_milli'],
+        ], $rows);
+    }
+
+    public function setModifierRecipeLine(int $modifierId, int $ingredientId, int $qtyMilli): void
+    {
+        $this->db->execute(
+            'INSERT INTO modifier_recipe_lines (modifier_id, ingredient_id, restaurant_id, qty_milli) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE qty_milli = VALUES(qty_milli)',
+            [$modifierId, $ingredientId, $this->tenant->id(), $qtyMilli],
+        );
+    }
+
+    public function removeModifierRecipeLine(int $modifierId, int $ingredientId): void
+    {
+        $this->db->execute(
+            'DELETE FROM modifier_recipe_lines WHERE modifier_id = ? AND ingredient_id = ? AND restaurant_id = ?',
+            [$modifierId, $ingredientId, $this->tenant->id()],
+        );
     }
 
     /** @return array<int, int> ingredient id => milli units this order took from stock (net) */

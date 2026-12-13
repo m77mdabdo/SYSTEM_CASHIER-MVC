@@ -18,6 +18,7 @@ use App\Core\View\View;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Auth\Services\Auth;
 use App\Modules\Catalog\Repositories\MenuItemRepository;
+use App\Modules\Catalog\Repositories\ModifierRepository;
 use App\Modules\Inventory\Domain\Ingredient;
 use App\Modules\Inventory\Domain\Quantity;
 use App\Modules\Inventory\Repositories\IngredientRepository;
@@ -30,6 +31,7 @@ final class InventoryController
     public function __construct(
         private IngredientRepository $ingredients,
         private MenuItemRepository $items,
+        private ModifierRepository $modifiers,
         private StockService $stock,
         private AuditLogger $audit,
         private Auth $auth,
@@ -128,24 +130,15 @@ final class InventoryController
     {
         $item = $this->items->find($id) ?? throw new NotFoundException();
 
-        return new Response($this->view->render('inventory/recipe', [
-            'item' => $item,
-            'lines' => $this->ingredients->recipe($item->id),
-            'ingredients' => $this->ingredients->all(true),
-        ]));
+        return $this->recipePage($item->name, '/inventory/recipes/' . $item->id, $this->ingredients->recipe($item->id), false, ['/catalog/items', 'nav.items']);
     }
 
     public function saveRecipeLine(Request $request, int $id): RedirectResponse
     {
         $item = $this->items->find($id) ?? throw new NotFoundException();
-        $input = $this->validator->validate($request->all(), [
-            'ingredient_id' => 'required|integer',
-            'quantity' => ['required', static fn ($v): ?string => (Quantity::parse($v) ?? 0) > 0 ? null : 'inventory.invalid_quantity'],
-        ]);
-        $ingredient = $this->ingredients->find((int) $input['ingredient_id'])
-            ?? throw ValidationException::withMessage('ingredient_id', $this->translator->get('inventory.unknown_ingredient'));
-        $this->ingredients->setRecipeLine($item->id, $ingredient->id, (int) Quantity::parse($input['quantity']));
-        $this->audit->log('recipe.updated', 'menu_item', $item->id, ['ingredient' => $ingredient->name, 'quantity' => $input['quantity'] . ' ' . $ingredient->unit]);
+        [$ingredient, $qty] = $this->recipeInput($request, false);
+        $this->ingredients->setRecipeLine($item->id, $ingredient->id, $qty);
+        $this->audit->log('recipe.updated', 'menu_item', $item->id, ['ingredient' => $ingredient->name, 'quantity' => Quantity::format($qty) . ' ' . $ingredient->unit]);
 
         return $this->redirect('/inventory/recipes/' . $item->id, 'common.saved');
     }
@@ -157,6 +150,62 @@ final class InventoryController
         $this->audit->log('recipe.updated', 'menu_item', $item->id, ['removed' => $ingredientId]);
 
         return $this->redirect('/inventory/recipes/' . $item->id, 'common.deleted');
+    }
+
+    /** A modifier option's effect on stock: extra cheese +20 g, no onions -15 g. */
+    public function modifierRecipe(int $id): Response
+    {
+        $modifier = $this->modifiers->findModifier($id) ?? throw new NotFoundException();
+
+        return $this->recipePage($modifier->name, '/inventory/modifiers/' . $modifier->id, $this->ingredients->modifierRecipe($modifier->id), true, ['/catalog/modifiers', 'nav.modifiers']);
+    }
+
+    public function saveModifierRecipeLine(Request $request, int $id): RedirectResponse
+    {
+        $modifier = $this->modifiers->findModifier($id) ?? throw new NotFoundException();
+        [$ingredient, $qty] = $this->recipeInput($request, true);
+        $this->ingredients->setModifierRecipeLine($modifier->id, $ingredient->id, $qty);
+        $this->audit->log('recipe.updated', 'modifier', $modifier->id, ['ingredient' => $ingredient->name, 'quantity' => Quantity::format($qty) . ' ' . $ingredient->unit]);
+
+        return $this->redirect('/inventory/modifiers/' . $modifier->id, 'common.saved');
+    }
+
+    public function removeModifierRecipeLine(int $id, int $ingredientId): RedirectResponse
+    {
+        $modifier = $this->modifiers->findModifier($id) ?? throw new NotFoundException();
+        $this->ingredients->removeModifierRecipeLine($modifier->id, $ingredientId);
+        $this->audit->log('recipe.updated', 'modifier', $modifier->id, ['removed' => $ingredientId]);
+
+        return $this->redirect('/inventory/modifiers/' . $modifier->id, 'common.deleted');
+    }
+
+    /**
+     * @param list<array{ingredient_id: int, name: string, unit: string, qty_milli: int}> $lines
+     * @param array{0: string, 1: string} $back
+     */
+    private function recipePage(string $name, string $base, array $lines, bool $forModifier, array $back): Response
+    {
+        return new Response($this->view->render('inventory/recipe', [
+            'name' => $name,
+            'base' => $base,
+            'lines' => $lines,
+            'ingredients' => $this->ingredients->all(true),
+            'forModifier' => $forModifier,
+            'back' => $back,
+        ]));
+    }
+
+    /** @return array{0: Ingredient, 1: int} */
+    private function recipeInput(Request $request, bool $allowNegative): array
+    {
+        $input = $this->validator->validate($request->all(), [
+            'ingredient_id' => 'required|integer',
+            'quantity' => ['required', static fn ($v): ?string => (Quantity::parse($v, $allowNegative) ?? 0) !== 0 ? null : 'inventory.invalid_quantity'],
+        ]);
+        $ingredient = $this->ingredients->find((int) $input['ingredient_id'])
+            ?? throw ValidationException::withMessage('ingredient_id', $this->translator->get('inventory.unknown_ingredient'));
+
+        return [$ingredient, (int) Quantity::parse($input['quantity'], $allowNegative)];
     }
 
     /** @return array<string, string|list<string|\Closure>> */

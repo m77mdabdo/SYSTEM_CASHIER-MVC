@@ -7,7 +7,7 @@ namespace App\Modules\Orders\Domain;
 final class Order
 {
     /**
-     * @param list<array{id: int, menu_item_id: ?int, name: string, unit_price_minor: int, quantity: int, refunded_qty: int, line_total_minor: int, note: ?string, modifiers: list<array{group: string, name: string, price_minor: int}>, station_id: ?int, round: int, voided: bool, void_reason: ?string}> $items
+     * @param list<array{id: int, menu_item_id: ?int, name: string, unit_price_minor: int, quantity: int, refunded_qty: int, line_total_minor: int, note: ?string, modifiers: list<array{id: ?int, group: string, name: string, price_minor: int}>, station_id: ?int, round: int, voided: bool, void_reason: ?string}> $items
      */
     public function __construct(
         public readonly int $id,
@@ -123,7 +123,7 @@ final class Order
         );
     }
 
-    /** @return list<array{group: string, name: string, price_minor: int}> */
+    /** @return list<array{id: ?int, group: string, name: string, price_minor: int}> */
     private static function decodeModifiers(mixed $json): array
     {
         $list = is_string($json) ? json_decode($json, true) : null;
@@ -132,6 +132,7 @@ final class Order
         }
 
         return array_values(array_map(static fn (array $m): array => [
+            'id' => isset($m['id']) ? (int) $m['id'] : null,
             'group' => (string) ($m['group'] ?? ''),
             'name' => (string) ($m['name'] ?? ''),
             'price_minor' => (int) ($m['price_minor'] ?? 0),
