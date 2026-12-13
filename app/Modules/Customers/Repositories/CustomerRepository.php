@@ -13,7 +13,7 @@ final class CustomerRepository
 {
     // Visits and spend count paid orders that were not refunded.
     private const SELECT = "SELECT c.id, c.name, c.phone, c.notes, c.created_at,
-            COUNT(o.id) AS visits, COALESCE(SUM(o.total_minor), 0) AS spent, MAX(o.placed_at) AS last_visit
+            COUNT(o.id) AS visits, COALESCE(SUM(o.total_minor - o.refunded_minor), 0) AS spent, MAX(o.placed_at) AS last_visit
         FROM customers c
         LEFT JOIN orders o ON o.customer_id = c.id AND o.restaurant_id = c.restaurant_id
             AND o.payment_status = 'paid' AND o.status <> 'cancelled'";

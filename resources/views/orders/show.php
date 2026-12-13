@@ -9,9 +9,10 @@
     <?php endif ?>
     <?php if ($order->status->canTransitionTo(\App\Modules\Orders\Domain\OrderStatus::Cancelled) && can('orders.cancel')): ?>
         <?php $refunding = $order->isPaid ?>
-        <form method="post" action="<?= e(url('/orders/' . $order->id . '/cancel')) ?>" data-confirm="<?= e($refunding ? __('orders.refund_confirm', ['number' => $order->displayNumber(), 'amount' => money($order->totalMinor)]) : __('orders.cancel_confirm', ['number' => $order->displayNumber()])) ?>" data-confirm-label="<?= e(__($refunding ? 'orders.refund' : 'orders.cancel')) ?>" data-confirm-reason>
+        <?php if ($refunding): ?><a class="btn" href="<?= e(url('/orders/' . $order->id . '/refund')) ?>"><?= e(__('orders.refund_items')) ?></a><?php endif ?>
+        <form method="post" action="<?= e(url('/orders/' . $order->id . '/cancel')) ?>" data-confirm="<?= e($refunding ? __('orders.refund_confirm', ['number' => $order->displayNumber(), 'amount' => money($order->totalMinor - $order->refundedMinor)]) : __('orders.cancel_confirm', ['number' => $order->displayNumber()])) ?>" data-confirm-label="<?= e(__($refunding ? 'orders.refund' : 'orders.cancel')) ?>" data-confirm-reason>
             <?= csrf_field() ?>
-            <button class="btn btn--danger" type="submit"><?= e(__($refunding ? 'orders.refund' : 'orders.cancel')) ?></button>
+            <button class="btn btn--danger" type="submit"><?= e(__($refunding ? ($order->refundedMinor > 0 ? 'orders.refund_rest' : 'orders.refund') : 'orders.cancel')) ?></button>
         </form>
     <?php endif ?>
 <?php $actions = (string) ob_get_clean() ?>
@@ -28,7 +29,7 @@
             <tbody>
             <?php foreach ($order->items as $item): ?>
                 <tr class="<?= $item['voided'] ? 'is-voided' : '' ?>">
-                    <td><span class="cell-title"><?= e($item['name']) ?></span><?php if ($item['modifiers'] !== []): ?><br><span class="cell-sub"><?= e(implode(' · ', array_map(static fn ($m) => $m['name'] . ($m['price_minor'] > 0 ? ' +' . money($m['price_minor'], false) : ''), $item['modifiers']))) ?></span><?php endif ?><?php if ($item['note']): ?><br><span class="cell-sub"><?= e($item['note']) ?></span><?php endif ?><?php if ($item['voided']): ?><br><span class="badge badge--danger"><?= e(__('orders.voided')) ?></span> <span class="cell-sub"><?= e((string) $item['void_reason']) ?></span><?php endif ?></td>
+                    <td><span class="cell-title"><?= e($item['name']) ?></span><?php if ($item['modifiers'] !== []): ?><br><span class="cell-sub"><?= e(implode(' · ', array_map(static fn ($m) => $m['name'] . ($m['price_minor'] > 0 ? ' +' . money($m['price_minor'], false) : ''), $item['modifiers']))) ?></span><?php endif ?><?php if ($item['note']): ?><br><span class="cell-sub"><?= e($item['note']) ?></span><?php endif ?><?php if ($item['refunded_qty'] > 0 && ! $item['voided']): ?><br><span class="badge badge--warn"><?= e(__('orders.already_refunded', ['count' => $item['refunded_qty']])) ?></span><?php endif ?><?php if ($item['voided']): ?><br><span class="badge badge--danger"><?= e(__('orders.voided')) ?></span> <span class="cell-sub"><?= e((string) $item['void_reason']) ?></span><?php endif ?></td>
                     <td class="num"><?= e($item['quantity']) ?></td>
                     <td class="num"><?= e(money($item['unit_price_minor'], false)) ?></td>
                     <td class="num cell-title"><?= e(money($item['line_total_minor'], false)) ?></td>
@@ -71,17 +72,20 @@
                 </dl>
             </div>
         </div>
-        <?php if ($refund !== null): ?>
+        <?php if ($refunds !== []): ?>
             <div class="card">
-                <div class="card__head"><h2><?= e(__('orders.refund_title')) ?></h2><span class="badge badge--danger"><?= e(__('orders.refunded_badge')) ?></span></div>
-                <div class="card__body">
-                    <dl class="dl">
-                        <?php if ($refund['cash_minor'] > 0): ?><dt><?= e(__('orders.refund_cash')) ?></dt><dd class="num"><?= e(money($refund['cash_minor'])) ?></dd><?php endif ?>
-                        <?php if ($refund['card_minor'] > 0): ?><dt><?= e(__('orders.refund_card')) ?></dt><dd class="num"><?= e(money($refund['card_minor'])) ?></dd><?php endif ?>
-                        <dt><?= e(__('orders.refunded_at')) ?></dt><dd class="num"><?= e(local_time($refund['created_at'], 'Y-m-d H:i')) ?></dd>
-                        <dt><?= e(__('orders.refunded_by')) ?></dt><dd><bdi><?= e($refund['refunded_by'] ?? __('common.none')) ?></bdi></dd>
-                    </dl>
-                </div>
+                <div class="card__head"><h2><?= e(__('orders.refund_title')) ?></h2><?php if ($order->status->value === 'cancelled'): ?><span class="badge badge--danger"><?= e(__('orders.refunded_badge')) ?></span><?php endif ?></div>
+                <table class="table table--compact">
+                    <tbody>
+                    <?php foreach ($refunds as $r): ?>
+                        <tr>
+                            <td><span class="cell-title"><?= e(money($r['total_minor'])) ?></span><br><span class="cell-sub"><?= e(local_time($r['created_at'], 'Y-m-d H:i')) ?> · <?= e($r['refunded_by'] ?? '') ?></span><br><span class="cell-sub"><?= e($r['reason']) ?></span></td>
+                            <td class="muted small"><?= $r['cash_minor'] > 0 ? e(__('orders.payment_cash')) . ' ' . e(money($r['cash_minor'], false)) : '' ?><?= $r['card_minor'] > 0 ? ' ' . e(__('orders.payment_card')) . ' ' . e(money($r['card_minor'], false)) : '' ?></td>
+                            <td class="actions"><a class="btn btn--sm" href="<?= e(url('/refunds/' . $r['id'] . '/receipt')) ?>" target="_blank" rel="noopener"><?= icon('printer', 'icon--sm') ?><span class="visually-hidden"><?= e(__('orders.credit_note')) ?></span></a></td>
+                        </tr>
+                    <?php endforeach ?>
+                    </tbody>
+                </table>
             </div>
         <?php endif ?>
         <?php if ($order->note || $order->cancelReason): ?>

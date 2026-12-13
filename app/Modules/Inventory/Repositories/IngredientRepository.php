@@ -186,6 +186,31 @@ final class IngredientRepository
         return $usage;
     }
 
+    /**
+     * Ingredient use of some quantity of given order lines.
+     *
+     * @param list<array{order_item_id: int, quantity: int}> $lines
+     * @return array<int, int> ingredient id => milli units
+     */
+    public function usageForLines(int $orderId, array $lines): array
+    {
+        $usage = [];
+        foreach ($lines as $line) {
+            $rows = $this->db->select(
+                'SELECT r.ingredient_id, r.qty_milli FROM order_items oi
+                 JOIN recipe_lines r ON r.menu_item_id = oi.menu_item_id AND r.restaurant_id = oi.restaurant_id
+                 WHERE oi.id = ? AND oi.order_id = ? AND oi.restaurant_id = ?',
+                [$line['order_item_id'], $orderId, $this->tenant->id()],
+            );
+            foreach ($rows as $row) {
+                $usage[(int) $row['ingredient_id']] = ($usage[(int) $row['ingredient_id']] ?? 0) + (int) $row['qty_milli'] * $line['quantity'];
+            }
+        }
+        ksort($usage);
+
+        return $usage;
+    }
+
     /** @return array<int, int> ingredient id => milli units this order took from stock (net) */
     public function takenByOrder(int $orderId): array
     {

@@ -110,7 +110,7 @@ final class ShiftRepository
                 COUNT(*) AS orders,
                 COALESCE(SUM(cash_minor), 0) AS cash_sales,
                 COALESCE(SUM(card_minor), 0) AS card_sales,
-                COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN tax_minor END), 0) AS tax
+                COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN tax_minor - refunded_tax_minor END), 0) AS tax
              FROM orders WHERE restaurant_id = ? AND shift_id = ? AND payment_status = 'paid'",
             [$this->tenant->id(), $shift->id],
         ) ?? [];

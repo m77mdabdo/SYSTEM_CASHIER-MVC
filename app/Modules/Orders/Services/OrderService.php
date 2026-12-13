@@ -15,8 +15,6 @@ use App\Modules\Orders\Domain\Order;
 use App\Modules\Orders\Domain\OrderStatus;
 use App\Modules\Orders\Domain\OrderType;
 use App\Modules\Orders\Repositories\OrderRepositoryInterface;
-use App\Modules\Orders\Repositories\RefundRepository;
-use App\Modules\Shifts\Repositories\ShiftRepository;
 use App\Modules\Tables\Repositories\DiningTableRepository;
 use App\Modules\Tenancy\Domain\Restaurant;
 use App\Modules\Tenancy\Repositories\RestaurantRepository;
@@ -40,8 +38,7 @@ final class OrderService
         private OrderNumberGenerator $numbers,
         private AuditLogger $audit,
         private Clock $clock,
-        private RefundRepository $refunds,
-        private ShiftRepository $shifts,
+        private RefundService $refunder,
         private StockService $stock,
         private CustomerService $customers,
     ) {
@@ -172,20 +169,10 @@ final class OrderService
     {
         return $this->db->transaction(function () use ($id, $by, $reason, $refundShiftId): Order {
             $order = $this->orders->find($id, true) ?? throw new NotFoundException();
-            $now = $this->clock->now()->format('Y-m-d H:i:s');
-            $refund = null;
-
-            if ($order->isPaid && $order->status->canTransitionTo(OrderStatus::Cancelled)) {
-                $shiftId = $refundShiftId ?? $this->stillOpen($order->shiftId);
-                if ($shiftId !== null && $order->cashMinor > 0) {
-                    $this->assertDrawerCovers($shiftId, $order->cashMinor);
-                }
-                $refund = $this->refunds->insert($order->id, $shiftId, $order->cashMinor, $order->cardMinor, $reason, $by->id, $now);
-                // Nothing was cooked yet, so the ingredients go back on the shelf.
-                if ($order->status === OrderStatus::Pending) {
-                    $this->stock->returnOrder($order->id, $by->id);
-                }
+            if (! $order->status->canTransitionTo(OrderStatus::Cancelled)) {
+                throw new DomainException('orders.invalid_transition');
             }
+            $refund = $order->isPaid ? $this->refunder->refundRemaining($order, $reason, $by, $refundShiftId) : null;
             $cancelled = $this->transition($order, OrderStatus::Cancelled, $by->id, $reason);
 
             $this->audit->log($refund !== null ? 'order.refunded' : 'order.cancelled', 'order', $order->id, [
@@ -193,30 +180,37 @@ final class OrderService
                 'date' => $order->businessDate,
                 'total' => $order->totalMinor,
                 'reason' => $reason,
-            ] + ($refund !== null ? ['refund' => $refund, 'cash' => $order->cashMinor, 'card' => $order->cardMinor] : []));
+            ] + ($refund !== null ? ['refund' => $refund['id'], 'amount' => $refund['total']] : []));
 
             return $cancelled;
         });
     }
 
-    private function stillOpen(?int $shiftId): ?int
+    /**
+     * Refund some lines (and quantities) of a paid order. When nothing is left
+     * the order is cancelled, like a full refund.
+     *
+     * @param array<int, int> $quantities order item id => quantity
+     * @return array{order: Order, refund_id: int}
+     */
+    public function refundItems(int $id, array $quantities, ?string $method, User $by, string $reason, ?int $refundShiftId = null): array
     {
-        $shift = $shiftId !== null ? $this->shifts->find($shiftId) : null;
+        return $this->db->transaction(function () use ($id, $quantities, $method, $by, $reason, $refundShiftId): array {
+            $order = $this->orders->find($id, true) ?? throw new NotFoundException();
+            $refund = $this->refunder->refundLines($order, $quantities, $method, $reason, $by, $refundShiftId);
+            if ($refund['full']) {
+                $this->transition($order, OrderStatus::Cancelled, $by->id, $reason);
+            }
+            $this->audit->log('order.refunded_items', 'order', $order->id, [
+                'number' => $order->displayNumber(),
+                'date' => $order->businessDate,
+                'refund' => $refund['id'],
+                'amount' => $refund['total'],
+                'reason' => $reason,
+            ]);
 
-        return $shift?->isOpen() === true ? $shift->id : null;
-    }
-
-    /** Cash refunds come out of the drawer, so it must hold that much. */
-    private function assertDrawerCovers(int $shiftId, int $cashMinor): void
-    {
-        $this->shifts->lock($shiftId);
-        $shift = $this->shifts->find($shiftId) ?? throw new NotFoundException();
-        if (! $shift->isOpen()) {
-            throw new DomainException('shifts.already_closed');
-        }
-        if ($cashMinor > $this->shifts->totals($shift)->expectedCash()) {
-            throw new DomainException('shifts.not_enough_cash');
-        }
+            return ['order' => $this->orders->find($order->id) ?? throw new NotFoundException(), 'refund_id' => $refund['id']];
+        });
     }
 
     private function transition(Order $order, OrderStatus $next, ?int $by = null, ?string $reason = null): Order
