@@ -21,7 +21,7 @@
     const els = {
         grid: $('pos-grid'), rail: $('pos-categories'), search: $('pos-search'), lines: $('pos-lines'), sums: $('pos-sums'),
         number: $('pos-number'), where: $('pos-where'), setup: $('pos-setup'), dine: $('pos-dine'), table: $('pos-table'),
-        guests: $('pos-guests'), customer: $('pos-customer'), clear: $('pos-clear'), clearLabel: $('pos-clear-label'),
+        guests: $('pos-guests'), customer: $('pos-customer'), phone: $('pos-phone'), customerHint: $('pos-customer-hint'), clear: $('pos-clear'), clearLabel: $('pos-clear-label'),
         discount: $('pos-discount'), bill: $('pos-bill'), send: $('pos-send'), sendLabel: $('pos-send-label'),
         pay: $('pos-pay'), payTotal: $('pos-pay-total'), floor: $('pos-floor'), tickets: $('pos-tickets'), clock: $('pos-clock'),
     };
@@ -65,7 +65,7 @@
     const blank = () => ({
         ticket: null,             // the server ticket being edited, or null for a new order
         lines: [],                // lines not sent yet: {id, qty, note, mods: [optionIds]}
-        type: 'takeaway', tableId: null, guests: '', customer: '',
+        type: 'takeaway', tableId: null, guests: '', customer: '', phone: '',
         discount: null,           // for a new order: {type, value, reason, approval}
         key: newKey(),
     });
@@ -176,6 +176,8 @@
         els.table.value = state.tableId ? String(state.tableId) : '';
         if (document.activeElement !== els.guests) els.guests.value = state.guests;
         if (document.activeElement !== els.customer) els.customer.value = state.customer;
+        if (document.activeElement !== els.phone) els.phone.value = state.phone ?? '';
+        if (!state.phone) els.customerHint.hidden = true;
 
         const rows = [];
         if (tk) {
@@ -276,6 +278,7 @@
             dining_table_id: state.type === 'dine_in' ? state.tableId : null,
             guests: state.type === 'dine_in' && state.guests ? Number(state.guests) : null,
             customer_name: state.customer.trim() || null,
+            customer_phone: (state.phone ?? '').trim() || null,
             items: state.lines.map((l) => ({ id: l.id, qty: l.qty, note: l.note || null, modifiers: l.mods })),
             ...extra,
         };
@@ -769,6 +772,30 @@
     els.table.addEventListener('change', () => { state.tableId = els.table.value ? Number(els.table.value) : null; update(); });
     els.guests.addEventListener('input', () => { state.guests = els.guests.value; persist(); });
     els.customer.addEventListener('input', () => { state.customer = els.customer.value; persist(); });
+
+    // A known phone fills in the name and tells the cashier this is a regular.
+    let phoneTimer = null;
+    let phoneLookup = null;
+    els.phone.addEventListener('input', () => {
+        state.phone = els.phone.value;
+        persist();
+        clearTimeout(phoneTimer);
+        phoneLookup?.abort();
+        const digits = state.phone.replace(/[^0-9\u0660-\u0669]/g, '');
+        if (digits.length < 7) { els.customerHint.hidden = true; return; }
+        phoneTimer = setTimeout(async () => {
+            phoneLookup = new AbortController();
+            try {
+                const { data: found } = await api(`${data.urls.customers}?phone=${encodeURIComponent(state.phone)}`, { signal: phoneLookup.signal });
+                const c = found.customer;
+                if (c?.name && !state.customer.trim()) { state.customer = c.name; els.customer.value = c.name; persist(); }
+                els.customerHint.textContent = c
+                    ? [t('pos.customer_returning').replace(':count', String(c.visits)), c.notes].filter(Boolean).join(' · ')
+                    : t('pos.customer_new');
+                els.customerHint.hidden = false;
+            } catch { /* lookup is a convenience; the order still saves the phone */ }
+        }, 350);
+    });
     els.clear.addEventListener('click', async () => {
         if (state.lines.length && !(await confirm({ title: t('pos.clear'), message: state.ticket ? t('pos.discard_changes') : t('pos.clear_confirm'), confirmLabel: t('pos.clear') }))) return;
         reset();

@@ -20,6 +20,7 @@ return [
     'modifiers' => 'Modifiers',
     'stations' => 'Stations',
     'inventory' => 'Inventory',
+    'customers' => 'Customers',
     'devices' => 'Devices',
     'lock' => 'Switch user',
     'logout' => 'Log out',

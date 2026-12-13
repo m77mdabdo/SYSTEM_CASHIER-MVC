@@ -40,6 +40,7 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains   (HTTPS only)
 | `kitchen.update` | ✅ | ✅ | | ✅ |
 | `catalog.manage` | ✅ | ✅ | | |
 | `inventory.manage` | ✅ | ✅ | | |
+| `customers.manage` | ✅ | ✅ | | |
 | `tables.manage` | ✅ | ✅ | | |
 | `users.manage` | ✅ | ✅ ¹ | | |
 | `reports.view` | ✅ | ✅ | | |

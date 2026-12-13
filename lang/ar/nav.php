@@ -20,6 +20,7 @@ return [
     'modifiers' => 'الإضافات',
     'stations' => 'المحطات',
     'inventory' => 'المخزون',
+    'customers' => 'العملاء',
     'devices' => 'الأجهزة',
     'lock' => 'تبديل المستخدم',
     'logout' => 'تسجيل الخروج',

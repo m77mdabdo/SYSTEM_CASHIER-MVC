@@ -9,6 +9,7 @@ use App\Core\Exceptions\DomainException;
 use App\Core\Exceptions\NotFoundException;
 use App\Core\Support\Clock;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Customers\Services\CustomerService;
 use App\Modules\Inventory\Services\StockService;
 use App\Modules\Orders\Domain\Order;
 use App\Modules\Orders\Domain\OrderStatus;
@@ -42,6 +43,7 @@ final class OrderService
         private RefundRepository $refunds,
         private ShiftRepository $shifts,
         private StockService $stock,
+        private CustomerService $customers,
     ) {
     }
 
@@ -61,6 +63,7 @@ final class OrderService
      *     dining_table_id?: ?int,
      *     note?: ?string,
      *     customer_name?: ?string,
+     *     customer_phone?: ?string,
      *     guests?: ?int,
      *     shift_id?: ?int,
      *     payments?: ?list<array{method: string, amount_minor: ?int}>,
@@ -107,6 +110,7 @@ final class OrderService
             $at = $now->format('Y-m-d H:i:s');
             $businessDate = $restaurant->businessDate($now);
             $payment = isset($command['payments']) ? $this->settler->settle($totals->total, $command['payments']) : null;
+            $customer = ! empty($command['customer_phone']) ? $this->customers->resolve((string) $command['customer_phone'], $command['customer_name'] ?? null) : null;
 
             $id = $this->orders->insert([
                 'business_date' => $businessDate,
@@ -120,7 +124,8 @@ final class OrderService
                 'total_minor' => $totals->total,
                 'tax_rate_bps' => $totals->taxRateBps,
                 'note' => $command['note'] ?? null,
-                'customer_name' => $command['customer_name'] ?? null,
+                'customer_name' => $customer->name ?? ($command['customer_name'] ?? null),
+                'customer_id' => $customer?->id,
                 'guests' => $command['guests'] ?? null,
                 'idempotency_key' => $command['idempotency_key'],
                 'cashier_id' => $cashier->id,
