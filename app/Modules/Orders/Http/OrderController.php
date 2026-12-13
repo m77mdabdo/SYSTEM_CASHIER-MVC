@@ -18,7 +18,10 @@ use App\Core\View\View;
 use App\Modules\Auth\Services\Auth;
 use App\Modules\Orders\Domain\OrderStatus;
 use App\Modules\Orders\Repositories\OrderRepositoryInterface;
+use App\Modules\Orders\Repositories\RefundRepository;
 use App\Modules\Orders\Services\OrderService;
+use App\Modules\Shifts\Services\ShiftService;
+use App\Modules\Terminals\Services\TerminalService;
 use App\Modules\Tenancy\TenantContext;
 
 final class OrderController
@@ -34,6 +37,9 @@ final class OrderController
         private Translator $translator,
         private Config $config,
         private \App\Core\Support\Clock $clock,
+        private RefundRepository $refunds,
+        private ShiftService $shifts,
+        private TerminalService $terminals,
     ) {
     }
 
@@ -51,6 +57,7 @@ final class OrderController
     {
         return new Response($this->view->render('orders/show', [
             'order' => $this->orders->find($id) ?? throw new NotFoundException(),
+            'refund' => $this->refunds->forOrder($id),
         ]));
     }
 
@@ -70,8 +77,18 @@ final class OrderController
     public function cancel(Request $request, int $id): RedirectResponse
     {
         $input = $this->validator->validate($request->all(), ['reason' => 'required|string|between:3,255']);
-        $order = $this->service->cancel($id, $this->auth->userOrFail(), $input['reason']);
-        $this->session->flash('flash.success', $this->translator->get('orders.cancelled_flash', ['number' => $order->displayNumber()]));
+        $order = $this->orders->find($id) ?? throw new NotFoundException();
+
+        // Cash goes back from the drawer of the device doing the refund, so a
+        // register device needs its shift open; card refunds need no drawer.
+        $device = $this->terminals->current($request);
+        $shiftId = $order->isPaid && $order->cashMinor > 0
+            ? $this->shifts->forSale($device)
+            : $this->shifts->currentFor($device)?->id;
+
+        $order = $this->service->cancel($id, $this->auth->userOrFail(), $input['reason'], $shiftId);
+        $key = $order->isPaid ? 'orders.refunded_flash' : 'orders.cancelled_flash';
+        $this->session->flash('flash.success', $this->translator->get($key, ['number' => $order->displayNumber(), 'amount' => money($order->totalMinor)]));
 
         return $this->back($request);
     }

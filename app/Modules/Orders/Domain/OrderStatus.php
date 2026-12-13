@@ -18,8 +18,10 @@ enum OrderStatus: string
         return in_array($next, match ($this) {
             self::Pending => [self::Preparing, self::Cancelled],
             self::Preparing => [self::Ready, self::Cancelled],
-            self::Ready => [self::Completed],
-            self::Completed, self::Cancelled => [],
+            // A paid order can still be refunded after it left the kitchen.
+            self::Ready => [self::Completed, self::Cancelled],
+            self::Completed => [self::Cancelled],
+            self::Cancelled => [],
         }, true);
     }
 
