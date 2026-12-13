@@ -16,6 +16,7 @@ final class User
         public readonly bool $isActive,
         public readonly ?string $lastLoginAt,
         public readonly string $theme = 'system',
+        public readonly int $authEpoch = 0,
     ) {
     }
 
@@ -32,6 +33,7 @@ final class User
             (bool) $row['is_active'],
             $row['last_login_at'] !== null ? (string) $row['last_login_at'] : null,
             (string) ($row['theme'] ?? 'system'),
+            (int) ($row['auth_epoch'] ?? 0),
         );
     }
 

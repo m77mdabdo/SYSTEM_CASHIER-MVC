@@ -10,6 +10,7 @@
     <?= $this->partial('partials/field', ['name' => 'password', 'label' => __('attributes.password'), 'type' => 'password', 'attrs' => 'autocomplete="current-password" required dir="ltr"']) ?>
     <button class="btn btn--primary btn--lg btn--block" type="submit"><?= e(__('auth.login_button')) ?></button>
 </form>
+<p class="auth__foot"><a class="link" href="<?= e(url('/forgot-password')) ?>"><?= e(__('auth.forgot_link')) ?></a></p>
 <?php if ($paired): ?>
     <p class="auth__foot"><a class="link" href="<?= e(url('/lock')) ?>"><?= e(__('auth.use_pin')) ?></a></p>
 <?php endif ?>

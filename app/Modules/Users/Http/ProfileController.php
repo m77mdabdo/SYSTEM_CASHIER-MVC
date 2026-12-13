@@ -69,6 +69,8 @@ final class ProfileController
 
         $this->users->setPassword($user->id, $this->hasher->hash((string) $request->input('password')));
         $this->session->regenerate();
+        // Other devices signed in as this user are signed out; this one stays.
+        $this->session->put(\App\Modules\Auth\Services\AuthService::EPOCH_KEY, $this->users->authEpoch($user->id));
         $this->session->flash('flash.success', $this->translator->get('profile.password_changed'));
 
         return $this->back();

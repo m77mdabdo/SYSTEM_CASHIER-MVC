@@ -10,7 +10,7 @@ use App\Modules\Users\Domain\User;
 
 final class UserRepository
 {
-    private const COLUMNS = 'id, restaurant_id, name, email, role, locale, theme, is_active, last_login_at';
+    private const COLUMNS = 'id, restaurant_id, name, email, role, locale, theme, is_active, last_login_at, auth_epoch';
 
     public function __construct(private Connection $db, private TenantContext $tenant)
     {
@@ -123,7 +123,7 @@ final class UserRepository
         $sql = 'UPDATE users SET name = ?, email = ?, role = ?, is_active = ?';
         $bindings = [$data['name'], mb_strtolower(trim($data['email'])), $data['role'], $data['is_active']];
         if (isset($data['password_hash'])) {
-            $sql .= ', password_hash = ?';
+            $sql .= ', password_hash = ?, auth_epoch = auth_epoch + 1';
             $bindings[] = $data['password_hash'];
         }
 
@@ -148,7 +148,18 @@ final class UserRepository
 
     public function setPassword(int $id, string $hash): void
     {
-        $this->db->execute('UPDATE users SET password_hash = ? WHERE id = ? AND restaurant_id = ?', [$hash, $id, $this->tenant->id()]);
+        $this->db->execute('UPDATE users SET password_hash = ?, auth_epoch = auth_epoch + 1 WHERE id = ? AND restaurant_id = ?', [$hash, $id, $this->tenant->id()]);
+    }
+
+    /** Password reset by email: the user is not signed in, so there is no tenant yet. */
+    public function resetPassword(int $id, string $hash): void
+    {
+        $this->db->execute('UPDATE users SET password_hash = ?, auth_epoch = auth_epoch + 1 WHERE id = ?', [$hash, $id]);
+    }
+
+    public function authEpoch(int $id): int
+    {
+        return (int) $this->db->scalar('SELECT auth_epoch FROM users WHERE id = ?', [$id]);
     }
 
     public function setPin(int $id, ?string $hash): void
