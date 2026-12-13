@@ -10,6 +10,7 @@ use App\Core\Exceptions\DomainException;
 use App\Core\Exceptions\NotFoundException;
 use App\Core\Support\Clock;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Inventory\Services\StockService;
 use App\Modules\Auth\Services\ApprovalService;
 use App\Modules\Orders\Domain\Order;
 use App\Modules\Orders\Domain\OrderStatus;
@@ -38,6 +39,7 @@ final class TicketService
         private AuditLogger $audit,
         private Connection $db,
         private Clock $clock,
+        private StockService $stock,
     ) {
     }
 
@@ -122,14 +124,19 @@ final class TicketService
     /** @param list<array{method: string, amount_minor: ?int}> $tenders */
     public function pay(int $orderId, int $version, array $tenders, User $by, ?int $shiftId): Order
     {
-        return $this->change($orderId, $version, function (Order $order) use ($tenders, $by, $shiftId): array {
-            return $this->settler->settle($order->totalMinor, $tenders) + [
-                'payment_status' => 'paid',
-                'paid_at' => $this->now(),
-                'paid_by' => $by->id,
-                'shift_id' => $shiftId,
-            ];
-        }, bumpKitchen: false);
+        return $this->db->transaction(function () use ($orderId, $version, $tenders, $by, $shiftId): Order {
+            $order = $this->change($orderId, $version, function (Order $order) use ($tenders, $by, $shiftId): array {
+                return $this->settler->settle($order->totalMinor, $tenders) + [
+                    'payment_status' => 'paid',
+                    'paid_at' => $this->now(),
+                    'paid_by' => $by->id,
+                    'shift_id' => $shiftId,
+                ];
+            }, bumpKitchen: false);
+            $this->stock->consumeOrder($order->id, $by->id);
+
+            return $order;
+        });
     }
 
     /**

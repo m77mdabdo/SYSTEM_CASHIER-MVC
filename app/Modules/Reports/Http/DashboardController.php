@@ -7,6 +7,9 @@ namespace App\Modules\Reports\Http;
 use App\Core\Http\Response;
 use App\Core\Support\Clock;
 use App\Core\View\View;
+use App\Modules\Auth\Services\Auth;
+use App\Modules\Inventory\Repositories\IngredientRepository;
+use App\Modules\Users\Domain\Permission;
 use App\Modules\Orders\Repositories\OrderRepositoryInterface;
 use App\Modules\Reports\Repositories\SalesReportRepository;
 use App\Modules\Reports\Services\DateRange;
@@ -21,6 +24,8 @@ final class DashboardController
         private TenantContext $tenant,
         private Clock $clock,
         private View $view,
+        private IngredientRepository $ingredients,
+        private Auth $auth,
     ) {
     }
 
@@ -51,6 +56,7 @@ final class DashboardController
             'days' => $days,
             'topItems' => $this->reports->topItems($today->from, $today->to, 5),
             'recent' => $recent,
+            'lowStock' => $this->auth->user()?->can(Permission::INVENTORY_MANAGE) === true ? $this->ingredients->low(6) : [],
         ]));
     }
 }

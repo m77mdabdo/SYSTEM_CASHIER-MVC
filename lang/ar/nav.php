@@ -19,6 +19,7 @@ return [
     'shifts' => 'الورديات',
     'modifiers' => 'الإضافات',
     'stations' => 'المحطات',
+    'inventory' => 'المخزون',
     'devices' => 'الأجهزة',
     'lock' => 'تبديل المستخدم',
     'logout' => 'تسجيل الخروج',

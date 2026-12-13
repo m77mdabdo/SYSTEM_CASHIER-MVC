@@ -518,3 +518,8 @@ button.badge { border: 0; cursor: pointer; }
 .select--sm { min-height: 32px; padding-block: 4px; font-size: 13px; width: auto; }
 .table tr.is-voided td { color: var(--text-3); }
 .table tr.is-voided .cell-title { text-decoration: line-through; }
+
+/* Inventory: hidden ingredients stay listed, dimmed. */
+.table tr.is-muted { opacity: .6; }
+fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+.table td.is-short { color: var(--danger); }
