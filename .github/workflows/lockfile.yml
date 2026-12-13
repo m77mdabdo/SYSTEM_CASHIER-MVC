@@ -1,0 +1,21 @@
+name: Lockfile
+on:
+  push:
+    branches: [chore/composer-lock]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer:v2
+          coverage: none
+      - run: composer update --no-install --no-interaction --no-progress
+      - run: composer validate --strict
+      - run: composer audit --locked
+      - name: Print lock
+        run: echo "LOCKSTART"; base64 -w 0 composer.lock; echo; echo "LOCKEND"
