@@ -344,17 +344,24 @@
         busy = true; update();
         try {
             let done;
-            if (!state.ticket && !state.discount) {
-                // Counter sale: one request places and pays (retry-safe by idempotency key).
-                const payload = draftPayload({ payments: tenders });
+            if (!state.ticket) {
+                // Counter sale: one request places, discounts and pays (retry-safe by idempotency key).
+                const d = state.discount;
+                const payload = draftPayload({
+                    payments: tenders,
+                    discount: d ? { type: d.type, value: d.input, reason: d.reason || null, approval: d.approval || null } : null,
+                });
+                const receipt = receiptSnapshot(tenders);
                 try {
                     done = await call(data.urls.orders, payload);
                 } catch (error) {
                     if (error.status !== 0) throw error;
                     // No connection: keep the sale on this device and send it when the network is back.
+                    // Its own time goes with it, so reports and the invoice show when it really happened.
+                    payload.sold_at = receipt.at.toISOString().replace(/\.\d{3}Z$/, 'Z');
                     queueSale(payload, due, tenders);
                     reset();
-                    showQueued(due, tenders);
+                    showQueued(due, tenders, receipt);
                     return;
                 }
             } else {
@@ -695,14 +702,16 @@
         const card = tenders.filter((x) => x.method === 'card').reduce((s, x) => s + (parseMoney(x.amount ?? '') ?? 0), 0);
         return Math.max(0, cash - Math.max(0, due - card));
     };
-    function showQueued(due, tenders) {
+    function showQueued(due, tenders, receipt) {
         const change = changeFor(due, tenders);
+        if (data.auto_print) printOfflineReceipt(receipt);
+        const print = h('button', { type: 'button', class: 'btn', onclick: () => printOfflineReceipt(receipt) }, icon('printer'), t('pos.print_offline'));
         const next = h('button', { type: 'button', class: 'btn btn--primary' }, t('pos.new_order'));
         const body = h('div', { class: 'done' },
             h('span', { class: 'done__icon' }, icon('wifi-off')),
             h('p', {}, t('pos.outbox_saved_hint')),
             h('p', { class: 'done__change' }, change > 0 ? `${t('pos.change_due')}: ${cur(change)}` : cur(due)));
-        const d = dialog('', t('pos.outbox_saved'), body, [next]);
+        const d = dialog('', t('pos.outbox_saved'), body, [print, next]);
         next.addEventListener('click', () => d.close());
         d.addEventListener('close', () => els.search.focus());
         next.focus();
@@ -763,6 +772,72 @@
             d.close();
             flushOutbox();
         });
+    }
+
+    /** Everything an offline receipt shows, taken before the cart is cleared. */
+    function receiptSnapshot(tenders) {
+        const p = preview();
+        const lines = state.lines.map((l) => ({
+            name: itemsById.get(l.id)?.name ?? '',
+            mods: (l.mods || []).map((m) => optionsById.get(m)?.name).filter(Boolean),
+            qty: l.qty,
+            total: unitPrice(l) * l.qty,
+        }));
+        const cash = tenders.filter((x) => x.method === 'cash').reduce((s, x) => s + (parseMoney(x.amount ?? '') ?? 0), 0);
+        const card = tenders.filter((x) => x.method === 'card').reduce((s, x) => s + (parseMoney(x.amount ?? '') ?? 0), 0);
+        const cardPaid = tenders.some((x) => x.method === 'card') ? (card || Math.max(0, p.total - cash)) : 0;
+        return { at: new Date(), ref: state.key.slice(0, 8).toUpperCase(), lines, ...p, cash, card: cardPaid, change: changeFor(p.total, tenders) };
+    }
+
+    /** ZATCA phase-1 QR: TLV (seller, VAT no., time, total, VAT) in base64, same as the server's. */
+    function zatcaPayload(total, vat, at) {
+        const enc = new TextEncoder();
+        const decimal = (minor) => (minor / 100).toFixed(2);
+        const fields = [data.receipt.name, data.receipt.vat_number, at.toISOString().replace(/\.\d{3}Z$/, 'Z'), decimal(total), decimal(vat)];
+        const bytes = [];
+        fields.forEach((value, i) => {
+            const v = enc.encode(value).slice(0, 255);
+            bytes.push(i + 1, v.length, ...v);
+        });
+        return btoa(String.fromCharCode(...bytes));
+    }
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+    /** A provisional receipt printed from this page, so it works with no connection at all. */
+    function printOfflineReceipt(r) {
+        const rc = data.receipt;
+        const row = (label, value, cls = '') => h('div', { class: `offline-receipt__row ${cls}` }, h('span', {}, label), h('bdi', { dir: 'ltr' }, value));
+        let qr = null;
+        if (rc.vat_number && typeof window.qrcode === 'function') {
+            const code = window.qrcode(0, 'M');
+            code.addData(zatcaPayload(r.total, r.tax, r.at));
+            code.make();
+            qr = h('img', { class: 'offline-receipt__qr', src: code.createDataURL(4, 2), alt: 'ZATCA QR' });
+        }
+        const area = h('div', { class: `offline-receipt paper-${rc.width}`, id: 'print-area' },
+            h('h1', {}, rc.name),
+            rc.address ? h('p', {}, rc.address) : null,
+            rc.vat_number ? h('p', {}, `${t('pos.vat_number')}: `, h('bdi', { dir: 'ltr' }, rc.vat_number)) : null,
+            h('p', { class: 'offline-receipt__title' }, t('pos.offline_receipt_title')),
+            h('p', {}, `${t('pos.offline_receipt_ref')} `, h('bdi', { dir: 'ltr' }, r.ref), ' · ', h('bdi', { dir: 'ltr' }, stamp(r.at))),
+            h('div', { class: 'offline-receipt__lines' }, r.lines.map((l) => h('div', { class: 'offline-receipt__line' },
+                h('span', {}, `${l.qty} × ${l.name}`, l.mods.length ? h('small', {}, l.mods.join(' · ')) : null),
+                h('bdi', { dir: 'ltr' }, money(l.total))))),
+            r.discount ? row(t('pos.discount'), `-${money(r.discount)}`) : null,
+            row(t('pos.subtotal'), money(r.subtotal)),
+            row(t('pos.vat'), money(r.tax)),
+            row(t('pos.total'), cur(r.total), 'offline-receipt__grand'),
+            r.cash ? row(t('pos.paid_cash'), money(r.cash)) : null,
+            r.card ? row(t('pos.paid_card'), money(r.card)) : null,
+            r.change ? row(t('pos.change_label'), money(r.change)) : null,
+            qr,
+            h('p', { class: 'offline-receipt__note' }, t('pos.offline_receipt_note')),
+            rc.footer ? h('p', {}, rc.footer) : null);
+        document.getElementById('print-area')?.remove();
+        document.body.append(area);
+        window.print();
     }
 
     /** Prints the receipt in a hidden frame (no new tab); the page prints itself when loaded. */

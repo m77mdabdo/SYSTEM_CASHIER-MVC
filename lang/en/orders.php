@@ -49,6 +49,7 @@ return [
     'credit_note_footer' => 'This credit note reverses part or all of the invoice above.',
     'original_invoice' => 'Invoice',
     'refund_total' => 'Refunded',
+    'sold_at_invalid' => 'The sale time is not valid (it must be within the last 48 hours).',
     'refund' => 'Refund order',
     'refund_confirm' => 'Refund order #:number in full (:amount)? Cash comes out of this drawer; the card part goes back to the card.',
     'refunded_flash' => 'Order #:number was refunded (:amount).',

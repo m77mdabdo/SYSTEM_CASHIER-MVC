@@ -50,10 +50,11 @@ final class OrderRepository implements OrderRepositoryInterface
             'business_date', 'number', 'type', 'dining_table_id', 'payment_method', 'items_total_minor', 'subtotal_minor',
             'tax_minor', 'total_minor', 'paid_minor', 'change_minor', 'cash_minor', 'card_minor', 'tax_rate_bps', 'note',
             'customer_name', 'customer_id', 'guests', 'idempotency_key', 'cashier_id', 'shift_id', 'placed_at', 'paid_at', 'paid_by',
+            'discount_type', 'discount_value', 'discount_minor', 'discount_reason',
         ] as $column) {
             $columns[$column] = $order[$column] ?? null;
         }
-        foreach (['items_total_minor', 'paid_minor', 'change_minor', 'cash_minor', 'card_minor'] as $amount) {
+        foreach (['items_total_minor', 'paid_minor', 'change_minor', 'cash_minor', 'card_minor', 'discount_minor'] as $amount) {
             $columns[$amount] ??= 0;
         }
         $orderId = $this->db->insert(

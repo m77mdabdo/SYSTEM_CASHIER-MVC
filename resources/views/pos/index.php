@@ -33,6 +33,11 @@ $data = [
     'storage_key' => 'pos.draft.' . $restaurant->id . '.' . auth()->id,
     'outbox_key' => 'pos.outbox.' . $restaurant->id . '.' . auth()->id,
     'auto_print' => $restaurant->autoPrint,
+    // What a receipt printed offline needs (the server one has the order number and is final).
+    'receipt' => [
+        'name' => $restaurant->name, 'vat_number' => $restaurant->vatNumber, 'address' => $restaurant->address,
+        'phone' => $restaurant->phone, 'footer' => $restaurant->receiptFooter, 'width' => $restaurant->receiptWidth,
+    ],
     'can' => ['discount' => can('orders.discount'), 'void' => can('orders.cancel')],
     'urls' => [
         'orders' => url('/pos/orders'),
@@ -50,7 +55,8 @@ foreach (['add_items', 'empty_cart', 'pay', 'paying', 'change_due', 'order_place
     'open_ticket', 'ticket_for', 'conflict', 'saved_send', 'payment_done', 'items_total', 'subtotal', 'vat', 'total', 'new_items',
     'unsent', 'discard_changes', 'change_label', 'table_required', 'pay_later', 'seats', 'no_approvers', 'phone', 'customer_returning', 'customer_new',
     'outbox_pending', 'outbox_failed', 'outbox_title', 'outbox_saved', 'outbox_saved_hint', 'outbox_sent', 'outbox_retry',
-    'outbox_discard', 'outbox_discard_confirm', 'outbox_waiting'] as $key) {
+    'outbox_discard', 'outbox_discard_confirm', 'outbox_waiting', 'offline_receipt_title', 'offline_receipt_ref', 'offline_receipt_note',
+    'vat_number', 'qty', 'paid_cash', 'paid_card', 'print_offline'] as $key) {
     $data['strings']['pos.' . $key] = __('pos.' . $key, ['rate' => $restaurant->taxRatePercent()]);
 }
 $this->share('jsStrings', $data['strings']);
