@@ -111,6 +111,16 @@ final class InventoryTest extends DatabaseTestCase
         $this->assertSame(4_700_000, $this->stock($this->beef), 'The food was made: it is not back on the shelf');
     }
 
+    public function test_refunding_one_item_before_cooking_returns_only_its_ingredients(): void
+    {
+        $order = $this->sell([['id' => $this->burger, 'qty' => 2]]);
+        $line = (int) $this->db->scalar('SELECT id FROM order_items WHERE order_id = ?', [$order]);
+        $this->post("/orders/{$order}/refund", ['lines' => [$line => '1'], 'method' => 'cash', 'reason' => 'One too many']);
+
+        $this->assertSame(5_000_000 - 150_000, $this->stock($this->beef));
+        $this->assertSame(40_000 - 1_000, $this->stock($this->buns));
+    }
+
     public function test_waste_count_low_stock_and_shortages(): void
     {
         $this->post("/inventory/{$this->buns}/move", ['type' => 'waste', 'quantity' => '5', 'note' => 'Stale']);

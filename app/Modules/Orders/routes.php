@@ -32,5 +32,11 @@ return static function (Router $router): void {
 
         $router->post('/orders/{id}/cancel', [OrderController::class, 'cancel'], 'orders.cancel')
             ->middleware[] = 'can:' . Permission::ORDERS_CANCEL;
+        $router->get('/orders/{id}/refund', [OrderController::class, 'refundForm'], 'orders.refund.form')
+            ->middleware[] = 'can:' . Permission::ORDERS_CANCEL;
+        $router->post('/orders/{id}/refund', [OrderController::class, 'refund'], 'orders.refund')
+            ->middleware[] = 'can:' . Permission::ORDERS_CANCEL;
+        $router->get('/refunds/{id}/receipt', [OrderController::class, 'creditNote'], 'refunds.receipt')
+            ->middleware[] = 'can:' . Permission::ORDERS_VIEW;
     });
 };

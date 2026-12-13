@@ -227,8 +227,9 @@
         }
 
         // GET forms (filters, search) navigate instantly.
-        if ((form.method || 'get').toLowerCase() === 'get' && !form.hasAttribute('data-full')) {
-            const url = new URL(form.action || location.href, location.href);
+        // getAttribute: a field named "method" or "action" would shadow form.method / form.action.
+        if ((form.getAttribute('method') || 'get').toLowerCase() === 'get' && !form.hasAttribute('data-full')) {
+            const url = new URL(form.getAttribute('action') || location.href, location.href);
             url.search = new URLSearchParams(new FormData(form)).toString();
             if (canSwap(url)) {
                 event.preventDefault();

@@ -52,6 +52,21 @@ final class StockService
     }
 
     /**
+     * Puts back what some lines of an order took (a partial refund before cooking).
+     *
+     * @param list<array{order_item_id: int, quantity: int}> $lines
+     */
+    public function returnLines(int $orderId, array $lines, ?int $userId): void
+    {
+        $at = $this->now();
+        $this->db->transaction(function () use ($orderId, $lines, $userId, $at): void {
+            foreach ($this->ingredients->usageForLines($orderId, $lines) as $ingredientId => $used) {
+                $this->ingredients->move($ingredientId, 'return', $used, $orderId, null, $userId, $at);
+            }
+        });
+    }
+
+    /**
      * A delivery (purchase), waste, or a stock count (the counted level replaces the recorded one).
      *
      * @return int the new level

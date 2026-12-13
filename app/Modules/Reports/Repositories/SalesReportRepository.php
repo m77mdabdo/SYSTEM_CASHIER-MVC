@@ -20,7 +20,9 @@ final class SalesReportRepository
 
     /**
      * @param string|null $placedUntilUtc only orders placed up to this moment (fair "same time yesterday" comparisons)
-     * @return array{orders: int, gross: int, tax: int, net: int, cancelled: int, cancelled_amount: int, cash: int, card: int}
+     * Partial refunds are taken off the order they belong to; fully refunded orders count as cancelled.
+     *
+     * @return array{orders: int, gross: int, tax: int, net: int, cancelled: int, cancelled_amount: int, cash: int, card: int, refunded: int}
      */
     public function summary(string $from, string $to, ?string $placedUntilUtc = null): array
     {
@@ -33,13 +35,14 @@ final class SalesReportRepository
         $row = $this->db->select(
             "SELECT
                 SUM(status <> 'cancelled') AS orders,
-                COALESCE(SUM(IF(status <> 'cancelled', total_minor, 0)), 0) AS gross,
-                COALESCE(SUM(IF(status <> 'cancelled', tax_minor, 0)), 0) AS tax,
-                COALESCE(SUM(IF(status <> 'cancelled', subtotal_minor, 0)), 0) AS net,
+                COALESCE(SUM(IF(status <> 'cancelled', total_minor - refunded_minor, 0)), 0) AS gross,
+                COALESCE(SUM(IF(status <> 'cancelled', tax_minor - refunded_tax_minor, 0)), 0) AS tax,
+                COALESCE(SUM(IF(status <> 'cancelled', subtotal_minor - (refunded_minor - refunded_tax_minor), 0)), 0) AS net,
                 SUM(status = 'cancelled') AS cancelled,
                 COALESCE(SUM(IF(status = 'cancelled', total_minor, 0)), 0) AS cancelled_amount,
-                COALESCE(SUM(IF(status <> 'cancelled', cash_minor, 0)), 0) AS cash,
-                COALESCE(SUM(IF(status <> 'cancelled', card_minor, 0)), 0) AS card
+                COALESCE(SUM(IF(status <> 'cancelled', cash_minor - refunded_cash_minor, 0)), 0) AS cash,
+                COALESCE(SUM(IF(status <> 'cancelled', card_minor - refunded_card_minor, 0)), 0) AS card,
+                COALESCE(SUM(IF(status <> 'cancelled', refunded_minor, 0)), 0) AS refunded
              FROM orders
              WHERE restaurant_id = ? AND business_date BETWEEN ? AND ? AND payment_status = 'paid'{$until}",
             $bindings,
@@ -47,7 +50,7 @@ final class SalesReportRepository
         )[0] ?? [];
 
         return array_map('intval', array_merge(
-            ['orders' => 0, 'gross' => 0, 'tax' => 0, 'net' => 0, 'cancelled' => 0, 'cancelled_amount' => 0, 'cash' => 0, 'card' => 0],
+            ['orders' => 0, 'gross' => 0, 'tax' => 0, 'net' => 0, 'cancelled' => 0, 'cancelled_amount' => 0, 'cash' => 0, 'card' => 0, 'refunded' => 0],
             array_filter($row, static fn ($v) => $v !== null),
         ));
     }
@@ -56,7 +59,7 @@ final class SalesReportRepository
     public function byDay(string $from, string $to): array
     {
         $rows = $this->db->select(
-            "SELECT business_date AS day, COUNT(*) AS orders, SUM(total_minor) AS gross
+            "SELECT business_date AS day, COUNT(*) AS orders, SUM(total_minor - refunded_minor) AS gross
              FROM orders
              WHERE restaurant_id = ? AND business_date BETWEEN ? AND ? AND status <> 'cancelled' AND payment_status = 'paid'
              GROUP BY business_date ORDER BY business_date",
@@ -79,7 +82,7 @@ final class SalesReportRepository
     public function byHour(string $from, string $to, string $utcOffset): array
     {
         $rows = $this->db->select(
-            "SELECT HOUR(CONVERT_TZ(placed_at, '+00:00', ?)) AS hour, COUNT(*) AS orders, SUM(total_minor) AS gross
+            "SELECT HOUR(CONVERT_TZ(placed_at, '+00:00', ?)) AS hour, COUNT(*) AS orders, SUM(total_minor - refunded_minor) AS gross
              FROM orders
              WHERE restaurant_id = ? AND business_date BETWEEN ? AND ? AND status <> 'cancelled' AND payment_status = 'paid'
              GROUP BY hour ORDER BY hour",
@@ -99,11 +102,11 @@ final class SalesReportRepository
     public function topItems(string $from, string $to, int $limit = 10): array
     {
         $rows = $this->db->select(
-            "SELECT i.name, SUM(i.quantity) AS quantity, SUM(i.line_total_minor) AS gross
+            "SELECT i.name, SUM(i.quantity - i.refunded_qty) AS quantity, SUM(ROUND(i.line_total_minor * (i.quantity - i.refunded_qty) / i.quantity)) AS gross
              FROM order_items i
              JOIN orders o ON o.id = i.order_id
              WHERE o.restaurant_id = ? AND o.business_date BETWEEN ? AND ? AND o.status <> 'cancelled'
-               AND o.payment_status = 'paid' AND i.voided_at IS NULL
+               AND o.payment_status = 'paid' AND i.voided_at IS NULL AND i.quantity > i.refunded_qty
              GROUP BY i.name
              ORDER BY quantity DESC, gross DESC
              LIMIT ?",
@@ -118,7 +121,7 @@ final class SalesReportRepository
     public function byCashier(string $from, string $to): array
     {
         $rows = $this->db->select(
-            "SELECT COALESCE(u.name, '—') AS name, COUNT(*) AS orders, SUM(o.total_minor) AS gross
+            "SELECT COALESCE(u.name, '—') AS name, COUNT(*) AS orders, SUM(o.total_minor - o.refunded_minor) AS gross
              FROM orders o LEFT JOIN users u ON u.id = o.cashier_id
              WHERE o.restaurant_id = ? AND o.business_date BETWEEN ? AND ? AND o.status <> 'cancelled' AND o.payment_status = 'paid'
              GROUP BY o.cashier_id, u.name ORDER BY gross DESC",

@@ -37,7 +37,7 @@ $query = ['from' => $range->from, 'to' => $range->to];
         </div>
         <div class="stat"><p class="stat__label"><?= e(__('reports.net')) ?></p><p class="stat__value"><?= e(money($s['net'])) ?></p><p class="stat__meta"><?= e(__('reports.vat_line', ['amount' => money($s['tax'])])) ?></p></div>
         <div class="stat"><p class="stat__label"><?= e(__('reports.orders')) ?></p><p class="stat__value"><?= e(number_format($s['orders'])) ?></p><p class="stat__meta"><?= e(__('reports.average', ['amount' => money($s['average'])])) ?></p></div>
-        <div class="stat"><p class="stat__label"><?= e(__('reports.cancelled')) ?></p><p class="stat__value"><?= e(number_format($s['cancelled'])) ?></p><p class="stat__meta"><?= e(money($s['cancelled_amount'])) ?></p></div>
+        <div class="stat"><p class="stat__label"><?= e(__('reports.cancelled')) ?></p><p class="stat__value"><?= e(number_format($s['cancelled'])) ?></p><p class="stat__meta"><?= e(money($s['cancelled_amount'])) ?><?php if ($s['refunded'] > 0): ?> · <?= e(__('reports.partial_refunds', ['amount' => money($s['refunded'])])) ?><?php endif ?></p></div>
     </div>
 
     <section class="card">

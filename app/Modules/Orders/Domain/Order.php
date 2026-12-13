@@ -7,7 +7,7 @@ namespace App\Modules\Orders\Domain;
 final class Order
 {
     /**
-     * @param list<array{id: int, menu_item_id: ?int, name: string, unit_price_minor: int, quantity: int, line_total_minor: int, note: ?string, modifiers: list<array{group: string, name: string, price_minor: int}>, station_id: ?int, round: int, voided: bool, void_reason: ?string}> $items
+     * @param list<array{id: int, menu_item_id: ?int, name: string, unit_price_minor: int, quantity: int, refunded_qty: int, line_total_minor: int, note: ?string, modifiers: list<array{group: string, name: string, price_minor: int}>, station_id: ?int, round: int, voided: bool, void_reason: ?string}> $items
      */
     public function __construct(
         public readonly int $id,
@@ -48,6 +48,10 @@ final class Order
         public readonly ?string $paidAt = null,
         public readonly ?int $shiftId = null,
         public readonly ?int $customerId = null,
+        public readonly int $refundedMinor = 0,
+        public readonly int $refundedTaxMinor = 0,
+        public readonly int $refundedCashMinor = 0,
+        public readonly int $refundedCardMinor = 0,
     ) {
     }
 
@@ -89,6 +93,7 @@ final class Order
                 'name' => (string) $i['name'],
                 'unit_price_minor' => (int) $i['unit_price_minor'],
                 'quantity' => (int) $i['quantity'],
+                'refunded_qty' => (int) ($i['refunded_qty'] ?? 0),
                 'line_total_minor' => (int) $i['line_total_minor'],
                 'note' => isset($i['note']) ? (string) $i['note'] : null,
                 'modifiers' => self::decodeModifiers($i['modifiers'] ?? null),
@@ -111,6 +116,10 @@ final class Order
             $nullable('paid_at'),
             isset($row['shift_id']) ? (int) $row['shift_id'] : null,
             isset($row['customer_id']) ? (int) $row['customer_id'] : null,
+            (int) ($row['refunded_minor'] ?? 0),
+            (int) ($row['refunded_tax_minor'] ?? 0),
+            (int) ($row['refunded_cash_minor'] ?? 0),
+            (int) ($row['refunded_card_minor'] ?? 0),
         );
     }
 
