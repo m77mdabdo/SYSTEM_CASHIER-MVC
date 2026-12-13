@@ -18,4 +18,4 @@ jobs:
       - run: composer validate --strict
       - run: composer audit --locked
       - name: Print lock
-        run: echo "LOCKSTART"; base64 -w 0 composer.lock; echo; echo "LOCKEND"
+        run: echo "LOCKSTART"; base64 -w 76 composer.lock; echo "LOCKEND"
