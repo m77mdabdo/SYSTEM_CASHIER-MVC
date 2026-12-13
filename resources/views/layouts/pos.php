@@ -77,6 +77,7 @@ echo preg_replace('/^<svg [^>]*>/', '<svg xmlns="http://www.w3.org/2000/svg" cla
 <?= json_script('flash', ['success' => flash('success'), 'error' => flash('error')]) ?>
 <?= json_script('i18n', $jsData + ($jsStrings ?? [])) ?>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+<script src="<?= e(asset('js/vendor/qrcode.js')) ?>" defer></script>
 <script src="<?= e(asset('js/pos.js')) ?>" defer></script>
 </body>
 </html>

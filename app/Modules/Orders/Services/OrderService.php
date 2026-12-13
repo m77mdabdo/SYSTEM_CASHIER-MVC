@@ -9,6 +9,8 @@ use App\Core\Exceptions\DomainException;
 use App\Core\Exceptions\NotFoundException;
 use App\Core\Support\Clock;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Auth\Services\ApprovalService;
+use App\Modules\Users\Domain\Permission;
 use App\Modules\Customers\Services\CustomerService;
 use App\Modules\Inventory\Services\StockService;
 use App\Modules\Orders\Domain\Order;
@@ -41,6 +43,7 @@ final class OrderService
         private RefundService $refunder,
         private StockService $stock,
         private CustomerService $customers,
+        private ApprovalService $approvals,
     ) {
     }
 
@@ -61,6 +64,8 @@ final class OrderService
      *     note?: ?string,
      *     customer_name?: ?string,
      *     customer_phone?: ?string,
+     *     sold_at?: ?string,
+     *     discount?: ?array<string, mixed>,
      *     guests?: ?int,
      *     shift_id?: ?int,
      *     payments?: ?list<array{method: string, amount_minor: ?int}>,
@@ -99,11 +104,14 @@ final class OrderService
     {
         return $this->db->transaction(function () use ($cashier, $command, $type, $restaurant): Order {
             $lines = $this->pricer->price($command['items']);
-            $priced = $this->pricer->totals(array_sum(array_column($lines, 'line_total_minor')), null, null, $restaurant);
+            $itemsTotal = array_sum(array_column($lines, 'line_total_minor'));
+            $discount = $this->counterDiscount($cashier, $command['discount'] ?? null, $itemsTotal, isset($command['payments']));
+            $priced = $this->pricer->totals($itemsTotal, $discount['type'] ?? null, $discount['value'] ?? null, $restaurant);
             $totals = $priced['totals'];
             $tableId = $this->resolveTable($type, $command['dining_table_id'] ?? null);
 
-            $now = $this->clock->now();
+            // A sale made offline keeps the time it was rung up (checked by the controller).
+            $now = isset($command['sold_at']) ? new \DateTimeImmutable((string) $command['sold_at'], new \DateTimeZone('UTC')) : $this->clock->now();
             $at = $now->format('Y-m-d H:i:s');
             $businessDate = $restaurant->businessDate($now);
             $payment = isset($command['payments']) ? $this->settler->settle($totals->total, $command['payments']) : null;
@@ -123,6 +131,10 @@ final class OrderService
                 'note' => $command['note'] ?? null,
                 'customer_name' => $customer->name ?? ($command['customer_name'] ?? null),
                 'customer_id' => $customer?->id,
+                'discount_type' => $discount['type'] ?? null,
+                'discount_value' => $discount['value'] ?? null,
+                'discount_minor' => $priced['discount'],
+                'discount_reason' => $discount['reason'] ?? null,
                 'guests' => $command['guests'] ?? null,
                 'idempotency_key' => $command['idempotency_key'],
                 'cashier_id' => $cashier->id,
@@ -133,6 +145,12 @@ final class OrderService
                 'paid_by' => $cashier->id,
             ]), $lines);
 
+            if ($discount !== null) {
+                $this->audit->log('order.discounted', 'order', $id, [
+                    'type' => $discount['type'], 'value' => $discount['value'], 'amount' => $priced['discount'],
+                    'reason' => $discount['reason'], 'by' => $cashier->id, 'approved_by' => $discount['approved_by'],
+                ]);
+            }
             $this->restaurants->bumpKitchenVersion($restaurant->id);
             if ($payment !== null) {
                 $this->stock->consumeOrder($id, $cashier->id);
@@ -211,6 +229,37 @@ final class OrderService
 
             return ['order' => $this->orders->find($order->id) ?? throw new NotFoundException(), 'refund_id' => $refund['id']];
         });
+    }
+
+    /**
+     * A discount sent with a counter sale (one request, so it also works for
+     * sales queued offline). Same rules as on a ticket: the permission, or a
+     * manager's PIN approval, checked here on the server.
+     *
+     * @param array<string, mixed>|null $discount {type, value, reason?, approval?}
+     * @return array{type: string, value: int, reason: ?string, approved_by: int}|null
+     */
+    private function counterDiscount(User $cashier, ?array $discount, int $itemsTotal, bool $paying): ?array
+    {
+        if ($discount === null || empty($discount['type'])) {
+            return null;
+        }
+        if (! $paying) {
+            throw new DomainException('orders.discount_invalid', [], 'discount');
+        }
+        $type = (string) $discount['type'];
+        $value = (int) ($discount['value'] ?? 0);
+        if (! in_array($type, ['percent', 'amount'], true) || $value < 1
+            || ($type === 'percent' && $value > TicketService::MAX_DISCOUNT_PERCENT_BPS)) {
+            throw new DomainException('orders.discount_invalid', [], 'discount');
+        }
+        if ($type === 'amount' && $value > $itemsTotal) {
+            throw new DomainException('orders.discount_too_large', [], 'discount');
+        }
+        $approval = isset($discount['approval']) && is_array($discount['approval']) ? $discount['approval'] : null;
+        $approver = $this->approvals->authorize($cashier, Permission::ORDERS_DISCOUNT, $approval);
+
+        return ['type' => $type, 'value' => $value, 'reason' => isset($discount['reason']) ? (string) $discount['reason'] : null, 'approved_by' => $approver->id];
     }
 
     private function transition(Order $order, OrderStatus $next, ?int $by = null, ?string $reason = null): Order

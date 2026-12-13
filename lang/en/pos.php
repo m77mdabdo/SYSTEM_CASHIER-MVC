@@ -102,4 +102,12 @@ return [
     'outbox_discard' => 'Discard refused sales',
     'outbox_discard_confirm' => 'The sales the server refused will be deleted from this device. Record them again by hand if the money was taken.',
     'outbox_waiting' => 'Waiting for the connection',
+    'offline_receipt_title' => 'Simplified tax invoice (provisional)',
+    'offline_receipt_ref' => 'Ref.',
+    'offline_receipt_note' => 'Issued without a connection. The order number is given when it is sent; ask for the final receipt if needed.',
+    'vat_number' => 'VAT no.',
+    'qty' => 'Qty',
+    'paid_cash' => 'Cash',
+    'paid_card' => 'Card',
+    'print_offline' => 'Print receipt',
 ];

@@ -161,14 +161,27 @@ sequenceDiagram
 
 ### Offline counter sales
 
-If `POST /pos/orders` fails with no response (no network), a paid counter sale is
+If `POST /pos/orders` gets no response (no network), a paid counter sale is
 stored in the browser (`localStorage`, per restaurant and user) with its
-idempotency key and the cashier gets the change to give. The POS retries every
-20 seconds and on the `online` event, oldest first. A retry of a sale the
-server did receive returns the existing order (200), so nothing is recorded
-twice. A refusal (an item removed, the shift closed) is kept and shown for a
-manager to resend or discard. Open tickets, payments of tickets and discounts
-still need the connection. The sale time is the time the server receives it.
+idempotency key and **the time it was rung up** (`sold_at`). The cashier gets
+the change to give and can print a provisional simplified tax invoice from the
+POS page itself, with the ZATCA QR computed in the browser exactly as the
+server does (seller, VAT number, time, total, VAT); its reference is the start
+of the idempotency key, and the order number is given on sync.
+
+The POS retries every 20 seconds and on the `online` event, oldest first. The
+server accepts `sold_at` within the last 48 hours (5 minutes of clock skew) and
+uses it for `placed_at`, `paid_at`, the business date and the invoice QR. A
+retry of a sale the server already received returns the existing order (200),
+so nothing is recorded twice. A refusal (an item removed, the shift closed, a
+wrong approval PIN) is kept for a manager to resend or discard.
+
+A discount travels with the sale in the same request and is checked on the
+server like a ticket discount (permission, or a manager's PIN approval).
+Offline, a cashier with the discount permission can discount; an approval
+needs the connection to list approvers. Open tables and their payments still
+need the connection: several devices edit the same ticket, and only the server
+can order their changes.
 
 ## 7. Paired devices, PIN sign-in and shifts
 

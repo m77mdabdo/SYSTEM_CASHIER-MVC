@@ -7,6 +7,7 @@ namespace App\Modules\Orders\Http;
 use App\Core\Http\JsonResponse;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
+use App\Core\Support\Clock;
 use App\Core\Support\Money;
 use App\Core\Validation\Validator;
 use App\Core\View\View;
@@ -35,6 +36,7 @@ final class PosController
         private TerminalService $terminals,
         private ShiftService $shifts,
         private ModifierRepository $modifiers,
+        private Clock $clock,
     ) {
     }
 
@@ -72,9 +74,28 @@ final class PosController
             'note' => 'nullable|string|max:255',
             'customer_name' => 'nullable|string|max:80',
             'customer_phone' => 'nullable|string|max:20',
+            'sold_at' => ['nullable', 'string', fn ($v): ?string => $v === null || $v === '' || $this->validSaleTime((string) $v) ? null : 'orders.sold_at_invalid'],
+            'discount' => 'nullable|array',
+            'discount.type' => 'nullable|in:amount,percent',
+            'discount.value' => 'nullable|money',
+            'discount.reason' => 'nullable|string|max:160',
+            'discount.approval' => 'nullable|array',
+            'discount.approval.user_id' => 'nullable|integer',
+            'discount.approval.pin' => 'nullable|string|max:6',
             'guests' => 'nullable|integer|between:1,99',
         ]);
         $input['payments'] = self::tenders($input);
+        if (! empty($input['discount']['type'])) {
+            // "12.5" means SAR for an amount and percent for a percentage (→ basis points), as on tickets.
+            $input['discount']['value'] = Money::parse((string) ($input['discount']['value'] ?? '0'));
+        } else {
+            unset($input['discount']);
+        }
+        if (empty($input['sold_at']) || $input['payments'] === null) {
+            unset($input['sold_at']);
+        } else {
+            $input['sold_at'] = (new \DateTimeImmutable((string) $input['sold_at']))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        }
 
         // A retry after the shift closed must still get its order back, not an error.
         $existing = $this->orders->alreadyPlaced($input['idempotency_key']);
@@ -86,6 +107,22 @@ final class PosController
         $result = $this->orders->place($this->auth->userOrFail(), $input);
 
         return new JsonResponse(self::present($result['order']), $result['created'] ? 201 : 200);
+    }
+
+    /** An offline sale's own time: an ISO 8601 instant in the last 48 hours (5 minutes of clock skew allowed). */
+    private function validSaleTime(string $value): bool
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/', $value) !== 1) {
+            return false;
+        }
+        try {
+            $at = new \DateTimeImmutable($value);
+        } catch (\Exception) {
+            return false;
+        }
+        $now = $this->clock->now()->getTimestamp();
+
+        return $at->getTimestamp() >= $now - 48 * 3600 && $at->getTimestamp() <= $now + 300;
     }
 
     public const ITEM_RULES = [
