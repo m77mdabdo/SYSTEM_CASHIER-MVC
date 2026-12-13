@@ -18,6 +18,8 @@ final class AuthService
     public const MAX_ATTEMPTS = 5;
     public const DECAY_SECONDS = 900;
     public const SESSION_KEY = 'auth.user_id';
+    /** The user's auth_epoch at sign-in; a password change raises it and ends older sessions. */
+    public const EPOCH_KEY = 'auth.epoch';
 
     public function __construct(
         private UserRepository $users,
@@ -69,6 +71,7 @@ final class AuthService
     {
         $this->session->regenerate();
         $this->session->put(self::SESSION_KEY, $user->id);
+        $this->session->put(self::EPOCH_KEY, $user->authEpoch);
         // A language picked on the sign-in page wins over the saved preference.
         if ($user->locale !== null && ! $this->session->has('locale')) {
             $this->session->put('locale', $user->locale);

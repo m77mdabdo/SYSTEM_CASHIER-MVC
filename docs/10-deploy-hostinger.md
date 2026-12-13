@@ -46,7 +46,16 @@ It produces two files in `dist/`:
    DB_PASSWORD=the database password
    SESSION_DRIVER=database
    REGISTRATION_ENABLED=true   # false = no public sign-up page
+   MAIL_DRIVER=smtp            # "Forgot password" emails
+   MAIL_USERNAME=no-reply@your-domain.com
+   MAIL_PASSWORD=the mailbox password
+   MAIL_FROM_ADDRESS=no-reply@your-domain.com
    ```
+
+   For the mailbox: hPanel → **Emails** → create `no-reply@your-domain.com`.
+   Host `smtp.hostinger.com`, port `465`, `ssl` are already the defaults.
+   If sending fails, people still see the neutral "link is on its way"
+   message and the reason is written to `storage/logs/`.
 
 ## 4. Create the tables
 

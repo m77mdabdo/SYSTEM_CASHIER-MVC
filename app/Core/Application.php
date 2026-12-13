@@ -13,6 +13,10 @@ use App\Core\Http\Response;
 use App\Core\Http\Router;
 use App\Core\I18n\Translator;
 use App\Core\Logging\Logger;
+use App\Core\Mail\ArrayMailer;
+use App\Core\Mail\LogMailer;
+use App\Core\Mail\Mailer;
+use App\Core\Mail\SmtpMailer;
 use App\Core\Session\DatabaseSessionHandler;
 use App\Core\Session\Session;
 use App\Core\Support\Clock;
@@ -100,6 +104,11 @@ final class Application
             (array) $config->get('app.locales', ['ar', 'en']),
         ));
         $c->bind(Validator::class);
+        $c->singleton(Mailer::class, fn (Container $c) => match ($config->get('mail.driver')) {
+            'smtp' => new SmtpMailer((array) $config->get('mail')),
+            'array' => new ArrayMailer(),
+            default => new LogMailer($base . '/storage/logs/mail.log', $c->get(Clock::class)),
+        });
         $c->singleton(View::class, fn () => new View($base . '/resources/views'));
         $c->singleton(Session::class, fn (Container $c) => new Session(
             $config->get('session.driver') === 'database' ? new DatabaseSessionHandler($c->get(Connection::class)) : null,

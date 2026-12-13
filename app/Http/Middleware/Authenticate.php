@@ -45,7 +45,8 @@ final class Authenticate implements MiddlewareInterface
         $user = $id !== null ? $this->users->findForSession($id) : null;
         $restaurant = $user !== null ? $this->restaurants->find($user->restaurantId) : null;
 
-        if ($user === null || ! $user->isActive || $restaurant === null || ! $restaurant->isActive) {
+        $stale = $user !== null && (int) $this->session->get(AuthService::EPOCH_KEY, 0) !== $user->authEpoch;
+        if ($user === null || $stale || ! $user->isActive || $restaurant === null || ! $restaurant->isActive) {
             if ($id !== null) {
                 $this->authService->logout();
             }

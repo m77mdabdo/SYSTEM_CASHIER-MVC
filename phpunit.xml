@@ -29,6 +29,7 @@
         <env name="APP_URL" value="http://pos.test" force="true"/>
         <env name="APP_LOCALE" value="en" force="true"/>
         <env name="SESSION_DRIVER" value="file" force="true"/>
+        <env name="MAIL_DRIVER" value="array" force="true"/>
         <env name="DB_HOST" value="127.0.0.1"/>
         <env name="DB_PORT" value="3306"/>
         <env name="DB_DATABASE" value="pos_test"/>

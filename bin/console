@@ -82,7 +82,7 @@ try {
                 throw new RuntimeException('Usage: php bin/console user:password <email> (no user with that email).');
             }
             $password = substr(strtr(base64_encode(random_bytes(18)), '+/', 'Kx'), 0, 16);
-            $db->execute('UPDATE users SET password_hash = ? WHERE id = ?', [$app->container->get(PasswordHasher::class)->hash($password), (int) $user['id']]);
+            $db->execute('UPDATE users SET password_hash = ?, auth_epoch = auth_epoch + 1 WHERE id = ?', [$app->container->get(PasswordHasher::class)->hash($password), (int) $user['id']]);
             $out("New password for {$user['name']} <{$email}>: {$password}");
             $out('Sign in with it and change it from the profile page.');
             break;
