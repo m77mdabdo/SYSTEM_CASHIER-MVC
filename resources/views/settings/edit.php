@@ -89,6 +89,23 @@ $accent = $restaurant->accentColor ?? \App\Modules\Branding\Services\BrandServic
                 <?= $this->partial('partials/field', ['name' => 'receipt_footer', 'label' => __('settings.receipt_footer'), 'type' => 'textarea', 'value' => $restaurant->receiptFooter, 'attrs' => 'maxlength="255" rows="2"', 'class' => 'span-2']) ?>
             </div>
         </div>
+        <div class="form-section">
+            <div class="form-section__intro">
+                <h2><?= e(__('settings.printer')) ?></h2>
+                <p><?= e(__('settings.printer_hint')) ?></p>
+            </div>
+            <div class="stack">
+                <div class="form-grid">
+                    <?= $this->partial('partials/field', ['name' => 'receipt_width', 'label' => __('settings.receipt_width'), 'type' => 'select', 'options' => ['80' => __('settings.width_80'), '58' => __('settings.width_58')], 'value' => (string) $restaurant->receiptWidth]) ?>
+                </div>
+                <input type="hidden" name="auto_print" value="0">
+                <label class="switch">
+                    <input type="checkbox" name="auto_print" value="1" <?= old('auto_print', $restaurant->autoPrint ? '1' : '0') === '1' ? 'checked' : '' ?>>
+                    <span class="switch__track"></span><?= e(__('settings.auto_print')) ?>
+                </label>
+                <p class="small muted"><?= e(__('settings.auto_print_hint')) ?></p>
+            </div>
+        </div>
         <div class="form-actions"><button class="btn btn--primary" type="submit"><?= e(__('common.save_changes')) ?></button></div>
     </form>
 </div>

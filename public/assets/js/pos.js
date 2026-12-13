@@ -21,7 +21,7 @@
     const els = {
         grid: $('pos-grid'), rail: $('pos-categories'), search: $('pos-search'), lines: $('pos-lines'), sums: $('pos-sums'),
         number: $('pos-number'), where: $('pos-where'), setup: $('pos-setup'), dine: $('pos-dine'), table: $('pos-table'),
-        guests: $('pos-guests'), customer: $('pos-customer'), phone: $('pos-phone'), customerHint: $('pos-customer-hint'), clear: $('pos-clear'), clearLabel: $('pos-clear-label'),
+        guests: $('pos-guests'), customer: $('pos-customer'), outbox: $('pos-outbox'), outboxLabel: $('pos-outbox-label'), phone: $('pos-phone'), customerHint: $('pos-customer-hint'), clear: $('pos-clear'), clearLabel: $('pos-clear-label'),
         discount: $('pos-discount'), bill: $('pos-bill'), send: $('pos-send'), sendLabel: $('pos-send-label'),
         pay: $('pos-pay'), payTotal: $('pos-pay-total'), floor: $('pos-floor'), tickets: $('pos-tickets'), clock: $('pos-clock'),
     };
@@ -47,7 +47,7 @@
         svg.setAttribute('class', 'icon icon--sm');
         svg.setAttribute('aria-hidden', 'true');
         const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-        use.setAttribute('href', `${data.icons}#i-${name}`);
+        use.setAttribute('href', `#i-${name}`);
         svg.append(use);
         return svg;
     };
@@ -346,7 +346,17 @@
             let done;
             if (!state.ticket && !state.discount) {
                 // Counter sale: one request places and pays (retry-safe by idempotency key).
-                done = await call(data.urls.orders, draftPayload({ payments: tenders }));
+                const payload = draftPayload({ payments: tenders });
+                try {
+                    done = await call(data.urls.orders, payload);
+                } catch (error) {
+                    if (error.status !== 0) throw error;
+                    // No connection: keep the sale on this device and send it when the network is back.
+                    queueSale(payload, due, tenders);
+                    reset();
+                    showQueued(due, tenders);
+                    return;
+                }
             } else {
                 const tk = await sync();
                 done = await call(ticketUrl(tk.id, '/pay'), { version: tk.version, payments: tenders });
@@ -667,7 +677,103 @@
         });
     }
 
+    // ------------------------------------------------------------ offline sales
+    // A paid counter sale made without a connection waits here (localStorage,
+    // this browser only) and is sent again with the same idempotency key, so a
+    // sale the server did receive is never recorded twice.
+    const outboxKey = data.outbox_key;
+    const readOutbox = () => { try { return JSON.parse(localStorage.getItem(outboxKey) || '[]'); } catch { return []; } };
+    function writeOutbox(list) {
+        try { localStorage.setItem(outboxKey, JSON.stringify(list)); } catch { /* storage full or blocked */ }
+        renderOutbox();
+    }
+    function queueSale(payload, due, tenders) {
+        writeOutbox([...readOutbox(), { payload, total: due, paid: tenders.reduce((s, x) => s + (x.amount ? parseMoney(x.amount) ?? 0 : 0), 0), at: Date.now(), error: null }]);
+    }
+    const changeFor = (due, tenders) => {
+        const cash = tenders.filter((x) => x.method === 'cash').reduce((s, x) => s + (parseMoney(x.amount ?? '') ?? 0), 0);
+        const card = tenders.filter((x) => x.method === 'card').reduce((s, x) => s + (parseMoney(x.amount ?? '') ?? 0), 0);
+        return Math.max(0, cash - Math.max(0, due - card));
+    };
+    function showQueued(due, tenders) {
+        const change = changeFor(due, tenders);
+        const next = h('button', { type: 'button', class: 'btn btn--primary' }, t('pos.new_order'));
+        const body = h('div', { class: 'done' },
+            h('span', { class: 'done__icon' }, icon('wifi-off')),
+            h('p', {}, t('pos.outbox_saved_hint')),
+            h('p', { class: 'done__change' }, change > 0 ? `${t('pos.change_due')}: ${cur(change)}` : cur(due)));
+        const d = dialog('', t('pos.outbox_saved'), body, [next]);
+        next.addEventListener('click', () => d.close());
+        d.addEventListener('close', () => els.search.focus());
+        next.focus();
+    }
+    let flushing = false;
+    async function flushOutbox() {
+        if (flushing || !navigator.onLine) return;
+        const pending = readOutbox().filter((x) => !x.error);
+        if (!pending.length) return;
+        flushing = true;
+        let sent = 0;
+        try {
+            for (const entry of pending) {
+                try {
+                    await api(data.urls.orders, { method: 'POST', body: entry.payload });
+                    writeOutbox(readOutbox().filter((x) => x.payload.idempotency_key !== entry.payload.idempotency_key));
+                    sent++;
+                } catch (error) {
+                    // Still offline, signed out or a server hiccup: try again later, in order.
+                    if (error.status === 0 || error.status === 401 || error.status === 419 || error.status >= 500) break;
+                    // Refused for good (an item removed, the shift closed): keep it for a manager to see.
+                    writeOutbox(readOutbox().map((x) => (x.payload.idempotency_key === entry.payload.idempotency_key ? { ...x, error: error.message } : x)));
+                }
+            }
+        } finally {
+            flushing = false;
+            if (sent) { toast(t('pos.outbox_sent', { count: sent }), 'success'); refreshTickets(); }
+        }
+    }
+    function renderOutbox() {
+        const list = readOutbox();
+        const failed = list.filter((x) => x.error).length;
+        els.outbox.hidden = list.length === 0;
+        els.outbox.classList.toggle('pbar__chip--danger', failed > 0);
+        els.outboxLabel.textContent = failed > 0 ? t('pos.outbox_failed', { count: failed }) : t('pos.outbox_pending', { count: list.length });
+    }
+    function showOutbox() {
+        const list = readOutbox();
+        const rows = list.map((x) => h('li', { class: 'outbox__row' },
+            h('span', {}, new Date(x.at).toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' })),
+            h('strong', {}, cur(x.total)),
+            x.error ? h('span', { class: 'outbox__error' }, x.error) : h('span', { class: 'muted' }, t('pos.outbox_waiting'))));
+        const close = h('button', { type: 'button', class: 'btn' }, t('pos.cancel'));
+        const retry = h('button', { type: 'button', class: 'btn btn--primary' }, t('pos.outbox_retry'));
+        const actions = [close, retry];
+        if (list.some((x) => x.error)) {
+            actions.unshift(h('button', { type: 'button', class: 'btn btn--danger', onclick: async () => {
+                d.close();
+                if (await confirm({ title: t('pos.outbox_discard'), message: t('pos.outbox_discard_confirm'), confirmLabel: t('pos.outbox_discard') })) {
+                    writeOutbox(readOutbox().filter((x) => !x.error));
+                }
+            } }, t('pos.outbox_discard')));
+        }
+        const d = dialog('', t('pos.outbox_title'), h('ul', { class: 'outbox' }, rows), actions);
+        close.addEventListener('click', () => d.close());
+        retry.addEventListener('click', () => {
+            writeOutbox(readOutbox().map((x) => ({ ...x, error: null })));
+            d.close();
+            flushOutbox();
+        });
+    }
+
+    /** Prints the receipt in a hidden frame (no new tab); the page prints itself when loaded. */
+    function printReceipt(url) {
+        const frame = h('iframe', { class: 'print-frame', src: `${url}?print=1`, title: t('pos.print'), tabindex: '-1', 'aria-hidden': 'true' });
+        document.body.append(frame);
+        setTimeout(() => frame.remove(), 60000);
+    }
+
     function showDone(order) {
+        if (data.auto_print) printReceipt(order.receipt_url);
         const print = h('a', { class: 'btn', href: `${order.receipt_url}?print=1`, target: '_blank', rel: 'noopener' }, icon('printer'), t('pos.print'));
         const next = h('button', { type: 'button', class: 'btn btn--primary' }, t('pos.new_order'));
         const body = h('div', { class: 'done' },
@@ -821,6 +927,12 @@
     setInterval(tick, 15000);
     setInterval(() => { if (!document.hidden) refreshTickets(); }, 15000);
 
+    els.outbox.addEventListener('click', showOutbox);
+    window.addEventListener('online', flushOutbox);
+    setInterval(flushOutbox, 20000);
+
     update();
     refreshTickets();
+    renderOutbox();
+    flushOutbox();
 })();

@@ -24,6 +24,11 @@ foreach (['js.network_error', 'js.confirm_title', 'js.confirm', 'js.cancel', 'js
     <link rel="icon" href="<?= e(brand_logo_url() ?? asset('img/favicon.svg')) ?>">
 </head>
 <body class="pos-body" data-full-page>
+<?php
+// The icon sprite inline: icons drawn by the POS script keep working without a connection.
+$sprite = (string) @file_get_contents(app()->basePath . '/public/assets/img/icons.svg');
+echo preg_replace('/^<svg [^>]*>/', '<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">', $sprite, 1);
+?>
 <header class="pbar">
     <div class="pbar__brand">
         <?php if (brand_logo_url() !== null): ?>

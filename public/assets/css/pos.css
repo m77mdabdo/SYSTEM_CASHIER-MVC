@@ -235,3 +235,18 @@ html[data-theme="dark"] {
 .pay__tenders .icon-btn { width: 28px; height: 28px; }
 /* Notices appear at the top, away from the pay button. */
 .pos-body .toast-stack { top: calc(var(--pbar) + 12px); bottom: auto; left: 50%; right: auto; inset-inline-end: auto; transform: translateX(-50%); }
+
+/* ---- Offline sales and silent printing */
+button.pbar__chip { background: transparent; font: inherit; cursor: pointer; }
+.pbar__chip[hidden] { display: none; }
+.pbar__chip--danger { background: var(--danger-soft); color: var(--danger); }
+.outbox { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; min-width: min(420px, 80vw); }
+.outbox__row { display: grid; grid-template-columns: auto auto 1fr; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.outbox__row:last-child { border-bottom: 0; }
+.outbox__error { color: var(--danger); font-size: 13px; }
+.done__icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto; border-radius: 50%; background: var(--surface-2); color: var(--text-2); }
+.done__icon .icon { width: 22px; height: 22px; }
+.print-frame { position: fixed; width: 0; height: 0; border: 0; visibility: hidden; }
+
+/* Inline icon sprite (symbols only, never drawn). */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }

@@ -25,6 +25,8 @@ final class Restaurant
         public readonly ?string $logoPath = null,
         public readonly int $brandVersion = 1,
         public readonly int $dayCutoffHour = 4,
+        public readonly int $receiptWidth = 80,
+        public readonly bool $autoPrint = false,
     ) {
     }
 
@@ -50,6 +52,8 @@ final class Restaurant
             isset($row['logo_path']) ? (string) $row['logo_path'] : null,
             (int) ($row['brand_version'] ?? 1),
             (int) ($row['day_cutoff_hour'] ?? 4),
+            (int) ($row['receipt_width'] ?? 80) === 58 ? 58 : 80,
+            (bool) ($row['auto_print'] ?? false),
         );
     }
 

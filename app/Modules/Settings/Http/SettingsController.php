@@ -72,6 +72,8 @@ final class SettingsController
             'day_cutoff_hour' => 'required|integer|between:0,8',
             'locale' => 'required|in:ar,en',
             'receipt_footer' => 'nullable|string|max:255',
+            'receipt_width' => 'required|in:58,80',
+            'auto_print' => 'boolean',
         ]);
 
         $this->service->update([
@@ -86,6 +88,8 @@ final class SettingsController
             'day_cutoff_hour' => (int) $input['day_cutoff_hour'],
             'locale' => $input['locale'],
             'receipt_footer' => $input['receipt_footer'] ?? null,
+            'receipt_width' => (int) $input['receipt_width'],
+            'auto_print' => (bool) ($input['auto_print'] ?? false),
         ]);
         $this->session->flash('flash.success', $this->translator->get('common.saved'));
 

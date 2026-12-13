@@ -44,6 +44,6 @@ final class ReceiptController
             'order' => $order,
             'restaurant' => $restaurant,
             'qr' => $qr,
-        ]));
+        ]), 200, ['X-Frame-Options' => 'SAMEORIGIN']);
     }
 }

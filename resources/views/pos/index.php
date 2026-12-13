@@ -31,6 +31,8 @@ $data = [
     'currency' => $currency,
     'icons' => url('assets/img/icons.svg'),
     'storage_key' => 'pos.draft.' . $restaurant->id . '.' . auth()->id,
+    'outbox_key' => 'pos.outbox.' . $restaurant->id . '.' . auth()->id,
+    'auto_print' => $restaurant->autoPrint,
     'can' => ['discount' => can('orders.discount'), 'void' => can('orders.cancel')],
     'urls' => [
         'orders' => url('/pos/orders'),
@@ -46,13 +48,16 @@ foreach (['add_items', 'empty_cart', 'pay', 'paying', 'change_due', 'order_place
     'reason', 'approval_title', 'approval_hint', 'approver', 'pin', 'approve', 'print_bill', 'total_due', 'remaining', 'paid_so_far',
     'cash', 'card', 'split', 'add_tender', 'complete_payment', 'tendered', 'free', 'occupied', 'min_ago', 'no_tickets', 'no_tables',
     'open_ticket', 'ticket_for', 'conflict', 'saved_send', 'payment_done', 'items_total', 'subtotal', 'vat', 'total', 'new_items',
-    'unsent', 'discard_changes', 'change_label', 'table_required', 'pay_later', 'seats', 'no_approvers', 'phone', 'customer_returning', 'customer_new'] as $key) {
+    'unsent', 'discard_changes', 'change_label', 'table_required', 'pay_later', 'seats', 'no_approvers', 'phone', 'customer_returning', 'customer_new',
+    'outbox_pending', 'outbox_failed', 'outbox_title', 'outbox_saved', 'outbox_saved_hint', 'outbox_sent', 'outbox_retry',
+    'outbox_discard', 'outbox_discard_confirm', 'outbox_waiting'] as $key) {
     $data['strings']['pos.' . $key] = __('pos.' . $key, ['rate' => $restaurant->taxRatePercent()]);
 }
 $this->share('jsStrings', $data['strings']);
 unset($data['strings']);
 ?>
 <?php $this->section('status') ?>
+    <button class="pbar__chip" type="button" id="pos-outbox" hidden><?= icon('wifi-off', 'icon--sm') ?><span id="pos-outbox-label"></span></button>
     <?php if ($device?->registerId !== null): ?>
         <a class="pbar__chip" href="<?= e(url('/shift')) ?>" data-full>
             <span class="dot <?= $shift !== null ? 'dot--ok' : 'dot--warn' ?>" aria-hidden="true"></span>
