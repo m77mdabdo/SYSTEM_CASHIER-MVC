@@ -101,19 +101,22 @@ final class ShiftRepository
 
     /**
      * Sales are counted from orders paid during the shift (split bills by the
-     * part each tender paid); cancelled orders are refunded, so they count as neither.
+     * part each tender paid); refunds come from the refunds table, in the shift that paid them.
      */
     public function totals(Shift $shift): ShiftTotals
     {
         $orders = $this->db->selectOne(
             "SELECT
-                SUM(status <> 'cancelled') AS orders,
-                COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN cash_minor END), 0) AS cash_sales,
-                COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN card_minor END), 0) AS card_sales,
-                COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN tax_minor END), 0) AS tax,
-                SUM(status = 'cancelled') AS cancelled_orders,
-                COALESCE(SUM(CASE WHEN status = 'cancelled' THEN total_minor END), 0) AS cancelled_total
+                COUNT(*) AS orders,
+                COALESCE(SUM(cash_minor), 0) AS cash_sales,
+                COALESCE(SUM(card_minor), 0) AS card_sales,
+                COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN tax_minor END), 0) AS tax
              FROM orders WHERE restaurant_id = ? AND shift_id = ? AND payment_status = 'paid'",
+            [$this->tenant->id(), $shift->id],
+        ) ?? [];
+        $refunds = $this->db->selectOne(
+            'SELECT COUNT(*) AS refunds, COALESCE(SUM(cash_minor), 0) AS cash, COALESCE(SUM(card_minor), 0) AS card
+             FROM refunds WHERE restaurant_id = ? AND shift_id = ?',
             [$this->tenant->id(), $shift->id],
         ) ?? [];
         $cash = $this->db->selectOne(
@@ -128,8 +131,9 @@ final class ShiftRepository
             (int) ($orders['orders'] ?? 0),
             (int) ($orders['cash_sales'] ?? 0),
             (int) ($orders['card_sales'] ?? 0),
-            (int) ($orders['cancelled_orders'] ?? 0),
-            (int) ($orders['cancelled_total'] ?? 0),
+            (int) ($refunds['refunds'] ?? 0),
+            (int) ($refunds['cash'] ?? 0),
+            (int) ($refunds['card'] ?? 0),
             (int) ($cash['cash_in'] ?? 0),
             (int) ($cash['cash_out'] ?? 0),
             (int) ($orders['tax'] ?? 0),

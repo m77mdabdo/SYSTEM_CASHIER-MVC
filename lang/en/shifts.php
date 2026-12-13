@@ -32,6 +32,8 @@ return [
     'short' => 'short',
     'float_line' => 'Including a float of :amount',
     'cash_sales' => 'Cash sales',
+    'cash_refunds' => 'Cash refunds',
+    'refunds' => 'Refunds',
     'card_sales' => 'Card sales',
     'sales' => 'Sales',
     'cash_movements' => 'Paid in and out',

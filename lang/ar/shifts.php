@@ -32,6 +32,8 @@ return [
     'short' => 'عجز',
     'float_line' => 'تشمل رصيد افتتاح :amount',
     'cash_sales' => 'مبيعات نقدية',
+    'cash_refunds' => 'استرجاع نقدي',
+    'refunds' => 'المرتجعات',
     'card_sales' => 'مبيعات بالبطاقة',
     'sales' => 'المبيعات',
     'cash_movements' => 'الإيداع والسحب',

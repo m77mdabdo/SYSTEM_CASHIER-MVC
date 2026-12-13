@@ -14,8 +14,8 @@ final class OrderStatusTest extends TestCase
         $allowed = [
             'pending' => ['preparing', 'cancelled'],
             'preparing' => ['ready', 'cancelled'],
-            'ready' => ['completed'],
-            'completed' => [],
+            'ready' => ['completed', 'cancelled'],
+            'completed' => ['cancelled'],
             'cancelled' => [],
         ];
 

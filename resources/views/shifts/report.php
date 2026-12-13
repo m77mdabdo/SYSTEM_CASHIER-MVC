@@ -18,7 +18,7 @@ $expected = $shift->expectedCashMinor ?? $totals->expectedCash();
         <div class="stats">
             <div class="stat"><p class="stat__label"><?= e(__('shifts.sales')) ?></p><p class="stat__value"><?= e(money($totals->sales())) ?></p><p class="stat__meta"><?= e(__('reports.vat_line', ['amount' => money($totals->tax)])) ?></p></div>
             <div class="stat"><p class="stat__label"><?= e(__('reports.orders')) ?></p><p class="stat__value"><?= e(number_format($totals->orders)) ?></p><p class="stat__meta"><?= e(__('reports.average', ['amount' => money($totals->averageTicket())])) ?></p></div>
-            <div class="stat"><p class="stat__label"><?= e(__('reports.cancelled')) ?></p><p class="stat__value"><?= e(number_format($totals->cancelledOrders)) ?></p><p class="stat__meta"><?= e(money($totals->cancelledTotal)) ?></p></div>
+            <div class="stat"><p class="stat__label"><?= e(__('shifts.refunds')) ?></p><p class="stat__value"><?= e(number_format($totals->refunds)) ?></p><p class="stat__meta"><?= e(money($totals->refundTotal())) ?></p></div>
         </div>
 
         <section class="card">
@@ -27,6 +27,7 @@ $expected = $shift->expectedCashMinor ?? $totals->expectedCash();
                 <dl class="dl">
                     <dt><?= e(__('shifts.opening_float')) ?></dt><dd><?= e(money($totals->openingFloat)) ?></dd>
                     <dt><?= e(__('shifts.cash_sales')) ?></dt><dd><bdi dir="ltr">+<?= e(money($totals->cashSales, false)) ?></bdi></dd>
+                    <?php if ($totals->cashRefunds > 0): ?><dt><?= e(__('shifts.cash_refunds')) ?></dt><dd><bdi dir="ltr">−<?= e(money($totals->cashRefunds, false)) ?></bdi></dd><?php endif ?>
                     <dt><?= e(__('shifts.cash_in')) ?></dt><dd><bdi dir="ltr">+<?= e(money($totals->cashIn, false)) ?></bdi></dd>
                     <dt><?= e(__('shifts.cash_out')) ?></dt><dd><bdi dir="ltr">−<?= e(money($totals->cashOut, false)) ?></bdi></dd>
                     <dt class="total"><?= e(__('shifts.expected_cash')) ?></dt><dd class="total"><?= e(money($expected)) ?></dd>

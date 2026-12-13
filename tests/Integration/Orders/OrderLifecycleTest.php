@@ -76,20 +76,20 @@ final class OrderLifecycleTest extends DatabaseTestCase
         $row = $this->db->selectOne('SELECT status, cancel_reason, cancelled_by FROM orders');
         $this->assertSame(['status' => 'cancelled', 'cancel_reason' => 'Customer changed mind', 'cancelled_by' => $manager->id], $row);
         $audit = $this->db->selectOne('SELECT action, user_id, meta FROM audit_logs');
-        $this->assertSame('order.cancelled', $audit['action']);
+        $this->assertSame('order.refunded', $audit['action'], 'A paid order is refunded when cancelled');
         $this->assertSame($manager->id, $audit['user_id']);
         $this->assertSame(4000, json_decode($audit['meta'], true)['total']);
     }
 
-    public function test_completed_orders_cannot_be_cancelled(): void
+    public function test_cancelled_orders_cannot_be_cancelled_again(): void
     {
         $id = $this->placeOrder();
-        $this->setStatus($id, 'completed');
+        $this->setStatus($id, 'cancelled');
         $this->actingAs($this->factory->user($this->restaurant, 'owner'));
 
-        $this->post("/orders/{$id}/cancel", ['reason' => 'Too late']);
+        $this->post("/orders/{$id}/cancel", ['reason' => 'Twice']);
 
-        $this->assertSame('completed', $this->db->scalar('SELECT status FROM orders'));
+        $this->assertSame('cancelled', $this->db->scalar('SELECT status FROM orders'));
         $this->assertNotNull(flash('error'));
     }
 
