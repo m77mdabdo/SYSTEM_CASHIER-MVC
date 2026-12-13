@@ -22,6 +22,7 @@ Counter · Tables · Kitchen display · Shifts and cash drawer · VAT invoices w
 
 - [What it does](#what-it-does)
 - [Screenshots](#screenshots)
+  - [Refunds, inventory, customers, offline and printing](#refunds-inventory-customers-offline-and-printing)
 - [System design](#system-design)
 - [Engineering decisions](#engineering-decisions)
 - [Tech stack](#tech-stack)
@@ -71,15 +72,7 @@ Counter · Tables · Kitchen display · Shifts and cash drawer · VAT invoices w
 <td><img src="docs/screenshots/lock-pin.png" alt="PIN sign-in"><br><sub><b>Lock screen</b> — switch user on a paired device with a PIN</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/inventory.png" alt="Inventory"><br><sub><b>Inventory</b> — stock on hand, value, low-stock alerts</sub></td>
-<td><img src="docs/screenshots/pos-offline.png" alt="Offline sale"><br><sub><b>Offline</b> — the sale is kept and sent when the connection is back</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/thermal-receipt.png" alt="Thermal receipt" width="280"><br><sub><b>Thermal printer</b> — the exact image sent to an 80 mm ESC/POS printer</sub></td>
-<td><img src="docs/screenshots/modifiers.png" alt="Modifier setup"><br><sub><b>Menu setup</b> — options with prices and stock effect</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/dashboard.png" alt="Dashboard"><br><sub><b>Dashboard</b> — today vs. the same time yesterday</sub></td>
+<td><img src="docs/screenshots/dashboard.png" alt="Dashboard"><br><sub><b>Dashboard</b> — today vs. the same time yesterday, low-stock alerts</sub></td>
 <td><img src="docs/screenshots/reports-en.png" alt="Sales report"><br><sub><b>Sales report</b> — any range, VAT, by day and hour, CSV export</sub></td>
 </tr>
 <tr>
@@ -89,6 +82,64 @@ Counter · Tables · Kitchen display · Shifts and cash drawer · VAT invoices w
 <tr>
 <td><img src="docs/screenshots/devices.png" alt="Devices and registers"><br><sub><b>Devices and registers</b> — pair a tablet, link it to a cash drawer</sub></td>
 <td><img src="docs/screenshots/receipt.png" alt="Receipt" width="60%"><br><sub><b>Receipt</b> — simplified tax invoice with ZATCA QR</sub></td>
+</tr>
+</table>
+
+### Refunds, inventory, customers, offline and printing
+
+**Refunds by item.** Pick the items and quantities that go back and how (cash or card). Each item is refunded at its share of what was paid, so an order discount and VAT apply exactly as on the invoice; the last refund takes what is left and closes the order. Every refund prints as a credit note, and the cash leaves the drawer of the shift that pays it.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/refund-items.png" alt="Refund items"><br><sub><b>Refund items</b> — quantity per line, cash or card, reason</sub></td>
+<td width="50%"><img src="docs/screenshots/order-refund.png" alt="Order after a refund"><br><sub><b>Order</b> — refunded quantity per line and every refund with its credit note</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/credit-note.png" alt="Credit note"><br><sub><b>Credit note</b> — refers to the original invoice, VAT shown</sub></td>
+<td></td>
+</tr>
+</table>
+
+**Inventory.** Ingredients in grams, millilitres or pieces, a recipe for every menu item and for every option (extra cheese adds, "no onions" takes away). A paid order takes its ingredients out of stock; a refund before cooking puts them back. Deliveries, waste and counts keep a history with the balance after each change.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/inventory.png" alt="Inventory"><br><sub><b>Inventory</b> — stock on hand, value at cost, low-stock flags</sub></td>
+<td width="50%"><img src="docs/screenshots/ingredient.png" alt="Ingredient history"><br><sub><b>Ingredient</b> — every sale, delivery and refund with the balance after it</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/recipe.png" alt="Item recipe"><br><sub><b>Recipe</b> — what one portion uses</sub></td>
+<td><img src="docs/screenshots/modifier-recipe.png" alt="Option recipe"><br><sub><b>Option</b> — "Large" adds 50 g of meat</sub></td>
+</tr>
+</table>
+
+**Customers.** The cashier types a phone number: a regular is recognised with their name, visit count and notes, a new one is saved with the order. Managers see each customer's orders and spend (refunds taken off).
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/pos-customer.png" alt="Customer at the POS"><br><sub><b>At the POS</b> — "Returning · 1 visit", name filled in</sub></td>
+<td width="50%"><img src="docs/screenshots/customer.png" alt="Customer page"><br><sub><b>Customer</b> — visits, spend, average and order history</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/customers.png" alt="Customers"><br><sub><b>Customers</b> — search by name or phone</sub></td>
+<td></td>
+</tr>
+</table>
+
+**Offline and printing.** With no connection, a paid counter sale (discount included) is kept on the device with its real time, a provisional invoice with the ZATCA QR prints from the POS itself, and the sale is sent when the connection is back. A USB or serial receipt printer connects once from the POS: receipts print straight to it as an image (Arabic prints correctly on any model), the paper is cut and the cash drawer opens on cash payments.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/pos-offline.png" alt="Offline sale"><br><sub><b>Offline sale</b> — saved on the device, change to give, print the receipt; the top bar counts sales waiting to be sent</sub></td>
+<td width="50%"><img src="docs/screenshots/printer.png" alt="Receipt printer"><br><sub><b>Receipt printer</b> — connect, baud rate, cut, cash drawer, test print</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/thermal-receipt.png" alt="Printed receipt" width="300"><br><sub><b>Printed receipt</b> — the exact image sent to an 80 mm ESC/POS printer, decoded back from the bytes</sub></td>
+<td align="center"><img src="docs/screenshots/offline-receipt.png" alt="Offline receipt" width="300"><br><sub><b>Offline receipt</b> — provisional invoice with the same QR the server will issue</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/settings-printer.png" alt="Printer settings"><br><sub><b>Settings</b> — 58 or 80 mm paper, print after every payment</sub></td>
+<td><img src="docs/screenshots/forgot-password.png" alt="Forgot password"><br><sub><b>Forgot password</b> — one-time link by email, valid for an hour</sub></td>
 </tr>
 </table>
 
