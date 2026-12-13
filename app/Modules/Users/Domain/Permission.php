@@ -16,6 +16,7 @@ final class Permission
     public const KITCHEN_UPDATE = 'kitchen.update';
     public const CATALOG_MANAGE = 'catalog.manage';
     public const INVENTORY_MANAGE = 'inventory.manage';
+    public const CUSTOMERS_MANAGE = 'customers.manage';
     public const TABLES_MANAGE = 'tables.manage';
     public const USERS_MANAGE = 'users.manage';
     public const REPORTS_VIEW = 'reports.view';

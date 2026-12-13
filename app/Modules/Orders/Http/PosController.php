@@ -71,6 +71,7 @@ final class PosController
             'paid' => 'nullable|money',
             'note' => 'nullable|string|max:255',
             'customer_name' => 'nullable|string|max:80',
+            'customer_phone' => 'nullable|string|max:20',
             'guests' => 'nullable|integer|between:1,99',
         ]);
         $input['payments'] = self::tenders($input);

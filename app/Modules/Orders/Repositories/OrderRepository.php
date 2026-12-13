@@ -49,7 +49,7 @@ final class OrderRepository implements OrderRepositoryInterface
         foreach ([
             'business_date', 'number', 'type', 'dining_table_id', 'payment_method', 'items_total_minor', 'subtotal_minor',
             'tax_minor', 'total_minor', 'paid_minor', 'change_minor', 'cash_minor', 'card_minor', 'tax_rate_bps', 'note',
-            'customer_name', 'guests', 'idempotency_key', 'cashier_id', 'shift_id', 'placed_at', 'paid_at', 'paid_by',
+            'customer_name', 'customer_id', 'guests', 'idempotency_key', 'cashier_id', 'shift_id', 'placed_at', 'paid_at', 'paid_by',
         ] as $column) {
             $columns[$column] = $order[$column] ?? null;
         }

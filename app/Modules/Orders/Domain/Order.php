@@ -47,6 +47,7 @@ final class Order
         public readonly int $version = 1,
         public readonly ?string $paidAt = null,
         public readonly ?int $shiftId = null,
+        public readonly ?int $customerId = null,
     ) {
     }
 
@@ -109,6 +110,7 @@ final class Order
             (int) ($row['version'] ?? 1),
             $nullable('paid_at'),
             isset($row['shift_id']) ? (int) $row['shift_id'] : null,
+            isset($row['customer_id']) ? (int) $row['customer_id'] : null,
         );
     }
 

@@ -36,6 +36,7 @@ $data = [
         'orders' => url('/pos/orders'),
         'tickets' => url('/pos/tickets'),
         'approvers' => url('/pos/approvers'),
+        'customers' => url('/pos/customers'),
     ],
 ];
 foreach (['add_items', 'empty_cart', 'pay', 'paying', 'change_due', 'order_placed', 'print', 'new_order', 'clear', 'clear_confirm',
@@ -45,7 +46,7 @@ foreach (['add_items', 'empty_cart', 'pay', 'paying', 'change_due', 'order_place
     'reason', 'approval_title', 'approval_hint', 'approver', 'pin', 'approve', 'print_bill', 'total_due', 'remaining', 'paid_so_far',
     'cash', 'card', 'split', 'add_tender', 'complete_payment', 'tendered', 'free', 'occupied', 'min_ago', 'no_tickets', 'no_tables',
     'open_ticket', 'ticket_for', 'conflict', 'saved_send', 'payment_done', 'items_total', 'subtotal', 'vat', 'total', 'new_items',
-    'unsent', 'discard_changes', 'change_label', 'table_required', 'pay_later', 'seats', 'no_approvers'] as $key) {
+    'unsent', 'discard_changes', 'change_label', 'table_required', 'pay_later', 'seats', 'no_approvers', 'phone', 'customer_returning', 'customer_new'] as $key) {
     $data['strings']['pos.' . $key] = __('pos.' . $key, ['rate' => $restaurant->taxRatePercent()]);
 }
 $this->share('jsStrings', $data['strings']);
@@ -127,8 +128,13 @@ unset($data['strings']);
                 <label class="visually-hidden" for="pos-guests"><?= e(__('pos.guests')) ?></label>
                 <input class="input" id="pos-guests" type="number" min="1" max="99" inputmode="numeric" placeholder="<?= e(__('pos.guests')) ?>">
             </div>
-            <label class="visually-hidden" for="pos-customer"><?= e(__('pos.customer')) ?></label>
-            <input class="input" id="pos-customer" maxlength="80" autocomplete="off" placeholder="<?= e(__('pos.customer')) ?>">
+            <div class="ticket__fields ticket__fields--customer">
+                <label class="visually-hidden" for="pos-phone"><?= e(__('pos.phone')) ?></label>
+                <input class="input" id="pos-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" dir="ltr" placeholder="<?= e(__('pos.phone')) ?>">
+                <label class="visually-hidden" for="pos-customer"><?= e(__('pos.customer')) ?></label>
+                <input class="input" id="pos-customer" maxlength="80" autocomplete="off" placeholder="<?= e(__('pos.customer')) ?>">
+            </div>
+            <p class="ticket__hint" id="pos-customer-hint" aria-live="polite" hidden></p>
         </div>
 
         <ol class="lines" id="pos-lines"></ol>

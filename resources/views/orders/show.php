@@ -64,6 +64,10 @@
                         <?php if ($at !== null): ?><dt><?= e(__('orders.status_' . $status)) ?></dt><dd class="num"><?= e(local_time($at, 'H:i:s')) ?></dd><?php endif ?>
                     <?php endforeach ?>
                     <dt><?= e(__('orders.cashier')) ?></dt><dd><?= e($order->cashierName ?? __('common.none')) ?></dd>
+                    <?php if ($order->customerName !== null || $order->customerId !== null): ?>
+                        <dt><?= e(__('customers.customer')) ?></dt>
+                        <dd><?php if ($order->customerId !== null && can('customers.manage')): ?><a class="link" href="<?= e(url('/customers/' . $order->customerId)) ?>"><?= e($order->customerName ?? __('customers.no_name')) ?></a><?php else: ?><?= e((string) $order->customerName) ?><?php endif ?></dd>
+                    <?php endif ?>
                 </dl>
             </div>
         </div>
