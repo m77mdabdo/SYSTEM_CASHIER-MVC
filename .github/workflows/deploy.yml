@@ -36,6 +36,7 @@ jobs:
     environment: production
     env:
       SSH_HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+      HAS_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY != '' }}
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
 
@@ -43,11 +44,11 @@ jobs:
       - name: Choose the upload method
         id: method
         run: |
-          if [ -n "$SSH_HOST" ]; then echo "via=ssh" >> "$GITHUB_OUTPUT"
+          if [ -n "$SSH_HOST" ] && [ "$HAS_SSH_KEY" = "true" ]; then echo "via=ssh" >> "$GITHUB_OUTPUT"
           elif [ -n "$FTP_SERVER" ]; then echo "via=ftp" >> "$GITHUB_OUTPUT"
           else
             echo "via=none" >> "$GITHUB_OUTPUT"
-            echo "::notice::Deploy skipped: add the HOSTINGER_SSH_* or FTP_* secrets to enable it."
+            echo "::notice::Deploy skipped: add the HOSTINGER_SSH_* secrets (including HOSTINGER_SSH_KEY) or the FTP_* secrets to enable it."
           fi
 
       - uses: actions/checkout@v4
