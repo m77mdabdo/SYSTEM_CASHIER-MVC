@@ -211,8 +211,8 @@ certificate). `install.sql` was imported into an empty database, after which
 
 To run a public demo next to real restaurants:
 
-1. Set the repository variable `DEMO_MODE` to `true` (Settings → Secrets and variables → Actions → Variables). The next deploy writes `DEMO_MODE=true` to the server `.env`.
-2. Load the demo restaurant once: `php bin/console db:seed` on the server (allowed only while `DEMO_MODE=true`).
+1. The deploy workflow writes `DEMO_MODE=true` to the server `.env` unless the repository variable `DEMO_MODE` is `false` (Settings → Secrets and variables → Actions → Variables).
+2. Load the demo restaurant once: run the **Demo reset** workflow, or `php bin/console demo:reset` on the server.
 
 With `DEMO_MODE=true`:
 
@@ -220,4 +220,4 @@ With `DEMO_MODE=true`:
 - nobody can change a demo account's password, PIN, email, role or status;
 - the **Demo reset** workflow rebuilds the demo restaurant every night at 04:07 Riyadh time (`php bin/console demo:reset`). Other restaurants are not touched.
 
-Set the variable back to `false` and redeploy to hide the demo logins.
+Set the variable to `false` and redeploy to hide the demo logins and stop the nightly reset.

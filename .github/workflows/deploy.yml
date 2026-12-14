@@ -114,7 +114,7 @@ jobs:
           MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           REGISTRATION_ENABLED: ${{ vars.REGISTRATION_ENABLED || 'true' }}
-          DEMO_MODE: ${{ vars.DEMO_MODE || 'false' }}
+          DEMO_MODE: ${{ vars.DEMO_MODE || 'true' }}
         run: |
           umask 077
           python3 - > server.env <<'PY'

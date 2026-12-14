@@ -2,7 +2,8 @@ name: Demo reset
 
 # The live demo shares its logins with every visitor, so the demo restaurant is
 # rebuilt every night. Real restaurants on the same database are not touched.
-# Runs only when the repository variable DEMO_MODE is "true" and the SSH secrets are set.
+# pos.mohamedabdoo.com runs the demo by default; set the repository variable
+# DEMO_MODE to "false" to turn it off. Needs the SSH secrets.
 
 on:
   schedule:
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   reset:
     name: Rebuild the demo restaurant
-    if: vars.DEMO_MODE == 'true'
+    if: vars.DEMO_MODE != 'false'
     runs-on: ubuntu-latest
     environment: production
     env:
