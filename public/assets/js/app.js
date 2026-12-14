@@ -278,6 +278,16 @@
         if (event.target.closest('[data-print-page]')) window.print();
     });
 
+    // Demo logins on the sign-in page: fill the form and sign in.
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-demo-login]');
+        const form = document.querySelector('form[action$="/login"]');
+        if (!button || !form) return;
+        form.querySelector('input[name="email"]').value = button.dataset.demoLogin;
+        form.querySelector('input[name="password"]').value = document.querySelector('[data-demo-password]')?.textContent.trim() ?? '';
+        form.requestSubmit();
+    });
+
     function afterRender() {
         const flash = readJson('flash');
         if (flash.success) toast(flash.success, 'success');

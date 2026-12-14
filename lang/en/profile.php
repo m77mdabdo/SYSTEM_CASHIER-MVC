@@ -27,4 +27,5 @@ return [
     'pin_removed' => 'PIN removed',
     'pin_format' => 'Use 4 to 6 digits',
     'pin_weak' => 'Pick a PIN that is not a repeated or consecutive sequence',
+    'demo_locked' => 'This is a shared demo account: its password, PIN and sign-in details cannot be changed.',
 ];

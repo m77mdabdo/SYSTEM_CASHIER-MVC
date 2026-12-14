@@ -12,6 +12,7 @@ use App\Core\I18n\Translator;
 use App\Core\Security\PasswordHasher;
 use App\Core\Validation\ValidationException;
 use App\Modules\Audit\Services\AuditLogger;
+use App\Modules\Users\Domain\DemoAccount;
 use App\Modules\Users\Domain\Role;
 use App\Modules\Users\Domain\User;
 use App\Modules\Users\Policies\UserPolicy;
@@ -26,6 +27,7 @@ final class UserService
         private AuditLogger $audit,
         private Translator $translator,
         private Connection $db,
+        private DemoAccount $demo,
     ) {
     }
 
@@ -60,6 +62,7 @@ final class UserService
     public function update(User $actor, int $id, array $data): void
     {
         $target = $this->findManageable($actor, $id);
+        $this->demo->guard($target->email, 'email');
         $role = Role::from($data['role']);
         $active = (bool) $data['is_active'];
 

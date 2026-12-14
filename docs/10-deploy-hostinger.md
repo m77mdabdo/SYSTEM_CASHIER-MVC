@@ -206,3 +206,18 @@ the receipt, uploading a logo and storing sessions in the database all worked,
 and `bin/console check` reported every item ready except https (the test had no
 certificate). `install.sql` was imported into an empty database, after which
 `migrate` reported nothing to do.
+
+## Live demo (optional)
+
+To run a public demo next to real restaurants:
+
+1. Set the repository variable `DEMO_MODE` to `true` (Settings → Secrets and variables → Actions → Variables). The next deploy writes `DEMO_MODE=true` to the server `.env`.
+2. Load the demo restaurant once: `php bin/console db:seed` on the server (allowed only while `DEMO_MODE=true`).
+
+With `DEMO_MODE=true`:
+
+- the sign-in page lists the demo logins (`owner@`, `manager@`, `cashier@`, `kitchen@demo.test`, password `Demo@12345`) with one-click sign-in;
+- nobody can change a demo account's password, PIN, email, role or status;
+- the **Demo reset** workflow rebuilds the demo restaurant every night at 04:07 Riyadh time (`php bin/console demo:reset`). Other restaurants are not touched.
+
+Set the variable back to `false` and redeploy to hide the demo logins.

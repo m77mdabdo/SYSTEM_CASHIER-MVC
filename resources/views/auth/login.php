@@ -17,9 +17,27 @@
 <?php if (config('app.registration', true)): ?>
     <p class="auth__foot"><?= e(__('auth.no_account')) ?> <a class="link" href="<?= e(url('/register')) ?>"><?= e(__('auth.register_link')) ?></a></p>
 <?php endif ?>
-<?php if (config('app.env') !== 'production'): ?>
-    <div class="demo-box">
-        <?= e(__('auth.demo_title')) ?>:
-        <bdi class="ltr">owner@demo.test · cashier@demo.test · kitchen@demo.test</bdi> — <?= e(__('auth.demo_password')) ?> <bdi class="ltr">Demo@12345</bdi> · <?= e(__('auth.pin')) ?> <bdi class="ltr">2468</bdi>
-    </div>
+<?php if (config('app.demo') || config('app.env') !== 'production'): ?>
+    <section class="demo-box" aria-labelledby="demo-title">
+        <div class="demo-box__head">
+            <h2 id="demo-title"><?= e(__('auth.demo_title')) ?></h2>
+            <p><?= e(__('auth.demo_hint')) ?></p>
+        </div>
+        <ul class="demo-box__list">
+            <?php foreach (['owner', 'manager', 'cashier', 'kitchen'] as $role): ?>
+                <li>
+                    <span class="demo-box__role"><?= e(__('roles.' . $role)) ?></span>
+                    <bdi class="demo-box__email ltr"><?= e($role) ?>@demo.test</bdi>
+                    <button class="btn btn--sm" type="button" data-demo-login="<?= e($role) ?>@demo.test"><?= e(__('auth.demo_enter')) ?></button>
+                </li>
+            <?php endforeach ?>
+        </ul>
+        <p class="demo-box__foot">
+            <?= e(__('auth.demo_password')) ?> <bdi class="ltr" data-demo-password>Demo@12345</bdi>
+            · <?= e(__('auth.pin')) ?> <bdi class="ltr">2468</bdi>
+        </p>
+        <?php if (config('app.demo')): ?>
+            <p class="demo-box__foot"><?= e(__('auth.demo_reset')) ?></p>
+        <?php endif ?>
+    </section>
 <?php endif ?>

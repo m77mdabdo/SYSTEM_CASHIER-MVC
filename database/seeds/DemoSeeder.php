@@ -29,6 +29,15 @@ final class DemoSeeder
 {
     public const PASSWORD = 'Demo@12345';
     public const PIN = '2468';
+    public const SLUG = 'saffron-house';
+    public const EMAIL_DOMAIN = '@demo.test';
+
+    /** Regulars who order takeaway by phone (numbers are placeholders, not real lines). */
+    private const REGULARS = [
+        ['0500000101', 'أبو فيصل'], ['0500000102', 'عبدالله الشهري'], ['0500000103', 'ريم العتيبي'],
+        ['0500000104', 'فهد الدوسري'], ['0500000105', 'منيرة الحربي'], ['0500000106', 'تركي المطيري'],
+        ['0500000107', 'لمى الزهراني'], ['0500000108', 'سلطان الغامدي'],
+    ];
 
     private const MENU = [
         'الأطباق الرئيسية' => [['كبسة دجاج', 3200], ['مندي لحم', 5800], ['مقلوبة', 3600], ['برياني دجاج', 3000], ['مشاوي مشكلة', 6500]],
@@ -57,7 +66,7 @@ final class DemoSeeder
             return;
         }
 
-        $restaurantId = $this->restaurants->create(['name' => 'بيت الزعفران', 'slug' => 'saffron-house', 'locale' => 'ar']);
+        $restaurantId = $this->restaurants->create(['name' => 'بيت الزعفران', 'slug' => self::SLUG, 'locale' => 'ar']);
         $this->restaurants->update($restaurantId, [
             'vat_number' => '300000000000003',
             'phone' => '+966 11 000 0000',
@@ -110,9 +119,27 @@ final class DemoSeeder
     }
 
     /**
-     * @param list<int> $itemIds
-     * @param list<int> $tableIds
+     * Rebuilds the demo restaurant from scratch, leaving every other restaurant alone.
+     * Visitors share the demo accounts, so the live demo is put back to this state every night.
+     *
+     * @param callable(string): void $out
      */
+    public function reset(callable $out): void
+    {
+        $id = $this->db->scalar('SELECT id FROM restaurants WHERE slug = ?', [self::SLUG]);
+        if ($id !== null) {
+            $this->db->transaction(function () use ($id): void {
+                // menu_items -> categories is ON DELETE RESTRICT, so the items go first.
+                $this->db->execute('DELETE FROM menu_items WHERE restaurant_id = ?', [(int) $id]);
+                $this->db->execute('DELETE FROM restaurants WHERE id = ?', [(int) $id]);
+            });
+            $out('Old demo restaurant removed.');
+        }
+        // Demo logins left behind in another restaurant would block the seed.
+        $this->db->execute('DELETE FROM users WHERE email LIKE ?', ['%' . self::EMAIL_DOMAIN]);
+        $this->run($out);
+    }
+
     /** @param array<string, int> $items menu item ids by name */
     private function seedModifiers(int $restaurantId, array $items): void
     {
@@ -179,6 +206,10 @@ final class DemoSeeder
         }
     }
 
+    /**
+     * @param list<int> $itemIds
+     * @param list<int> $tableIds
+     */
     private function seedOrders(int $cashierId, array $itemIds, array $tableIds): int
     {
         mt_srand(2026);
@@ -212,12 +243,15 @@ final class DemoSeeder
                 }
                 $dineIn = mt_rand(0, 1) === 1;
                 $card = mt_rand(0, 9) < 6;
+                $regular = ! $dineIn && mt_rand(0, 9) < 4 ? self::REGULARS[array_rand(self::REGULARS)] : null;
 
                 $order = $orders->place($cashier, [
                     'idempotency_key' => Str::uuid(),
                     'type' => $dineIn ? 'dine_in' : 'takeaway',
                     'dining_table_id' => $dineIn ? $tableIds[array_rand($tableIds)] : null,
                     'payments' => [['method' => $card ? 'card' : 'cash', 'amount_minor' => null]],
+                    'customer_phone' => $regular[0] ?? null,
+                    'customer_name' => $regular[1] ?? null,
                     'items' => $lines,
                 ])['order'];
                 $count++;
