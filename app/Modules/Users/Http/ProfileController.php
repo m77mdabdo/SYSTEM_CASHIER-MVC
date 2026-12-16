@@ -16,6 +16,7 @@ use App\Core\Validation\Validator;
 use App\Core\View\View;
 use App\Modules\Auth\Services\Auth;
 use App\Modules\Auth\Services\PinService;
+use App\Modules\Users\Domain\DemoAccount;
 use App\Modules\Users\Repositories\UserRepository;
 
 /** The signed-in user's own name, language, theme and password. Open to every role. */
@@ -31,6 +32,7 @@ final class ProfileController
         private Translator $translator,
         private Config $config,
         private PinService $pins,
+        private DemoAccount $demo,
     ) {
     }
 
@@ -60,6 +62,7 @@ final class ProfileController
     public function password(Request $request): RedirectResponse
     {
         $user = $this->auth->userOrFail();
+        $this->demo->guard($user->email, 'current_password');
         $this->validator->validate($request->all(), [
             'current_password' => 'required|string',
             'password' => 'required|string|between:8,200|confirmed',
@@ -80,6 +83,7 @@ final class ProfileController
     public function pin(Request $request): RedirectResponse
     {
         $user = $this->auth->userOrFail();
+        $this->demo->guard($user->email, 'pin_password');
         $this->validator->validate($request->all(), [
             'pin_password' => 'required|string',
             'pin' => 'required|string|confirmed',
@@ -94,6 +98,7 @@ final class ProfileController
 
     public function removePin(): RedirectResponse
     {
+        $this->demo->guard($this->auth->userOrFail()->email);
         $this->pins->remove($this->auth->userOrFail());
         $this->session->flash('flash.success', $this->translator->get('profile.pin_removed'));
 

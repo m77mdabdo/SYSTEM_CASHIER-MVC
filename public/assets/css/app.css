@@ -403,7 +403,13 @@ button.badge { border: 0; cursor: pointer; }
 .auth__title p { margin-top: 6px; color: var(--text-3); }
 .auth__panel { padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
 .auth__foot { text-align: center; font-size: 13px; color: var(--text-3); }
-.demo-box { padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: var(--r); font-size: 12px; color: var(--text-3); }
+.demo-box { display: grid; gap: 12px; padding: 16px; border: 1px dashed var(--line-strong); border-radius: var(--r-lg); font-size: 13px; color: var(--text-2); }
+.demo-box__head h2 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text); }
+.demo-box__head p, .demo-box__foot { margin: 0; font-size: 12px; color: var(--text-3); }
+.demo-box__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.demo-box__list li { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; min-height: 36px; }
+.demo-box__role { font-weight: 500; color: var(--text); }
+.demo-box__email { color: var(--text-3); font-size: 12px; text-align: start; overflow-wrap: anywhere; }
 
 /* ---------- Error page */
 .error-page { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; }

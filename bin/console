@@ -36,10 +36,18 @@ try {
 
         case 'db:seed':
             // The demo restaurant has public, well-known passwords: never on a live site by accident.
-            if ($app->config->get('app.env') === 'production' && ! in_array('--force', $argv, true)) {
+            if ($app->config->get('app.env') === 'production' && ! $app->config->get('app.demo') && ! in_array('--force', $argv, true)) {
                 throw new RuntimeException('Refusing to load demo accounts in production (use --force).');
             }
             $app->container->get(DemoSeeder::class)->run($out);
+            break;
+
+        case 'demo:reset':
+            // Live demo only (DEMO_MODE=true): rebuilds the demo restaurant, leaves real ones alone.
+            if ($app->config->get('app.env') === 'production' && ! $app->config->get('app.demo')) {
+                throw new RuntimeException('demo:reset needs DEMO_MODE=true in .env.');
+            }
+            $app->container->get(DemoSeeder::class)->reset($out);
             break;
 
         case 'check':
@@ -91,7 +99,8 @@ try {
             $out('Restaurant POS console');
             $out('  migrate                 Run pending migrations');
             $out('  migrate:fresh [--seed]  Drop all tables, migrate, optionally seed demo data');
-            $out('  db:seed                 Seed the demo restaurant (not in production)');
+            $out('  db:seed                 Seed the demo restaurant (not in production unless DEMO_MODE=true)');
+            $out('  demo:reset              Rebuild the demo restaurant (DEMO_MODE=true)');
             $out('  check                   Check the server is ready (PHP, folders, .env, database)');
             $out('  user:password <email>   Give a locked-out user a new random password');
     }
